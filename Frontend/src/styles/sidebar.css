@@ -82,6 +82,10 @@
     padding: 24px;
 }
 
+.app-layout:has(.dashboard-welcome, .task-workspace) {
+    min-width: 480px;
+}
+
 @media (max-width: 600px) {
     .app-layout:has(.register-supervisor-card) {
         grid-template-columns: minmax(0, 1fr);

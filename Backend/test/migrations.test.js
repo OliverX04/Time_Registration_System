@@ -68,6 +68,28 @@ test("duplicate active project assignments stop migration without changing histo
     }
 })
 
+test("upgrading a single-project database preserves its assignments and allows another project", () => {
+    const db = createLegacyDatabase()
+    try {
+        insertAccount(db, "intern", "intern@example.com")
+        insertAccount(db, "supervisor", "supervisor@example.com", "SUPERVISOR")
+        db.exec(`
+            CREATE UNIQUE INDEX idx_project_assignment_one_active ON project_assignment(internship_id) WHERE ended_at IS NULL;
+            INSERT INTO internship (id, intern_id, started_at) VALUES ('placement', 'intern', '2026-01-01');
+            INSERT INTO project (id, created_by_user_id, name) VALUES ('a', 'supervisor', 'A'), ('b', 'supervisor', 'B');
+            INSERT INTO project_assignment (id, internship_id, project_id, assigned_at) VALUES ('original', 'placement', 'a', '2026-01-02');
+        `)
+        const original = db.prepare("SELECT * FROM project_assignment WHERE id = 'original'").get()
+        runMigrations(db)
+        db.prepare("INSERT INTO project_assignment (id, internship_id, project_id, assigned_at) VALUES ('second', 'placement', 'b', '2026-01-03')").run()
+        runMigrations(db)
+        assert.deepEqual(db.prepare("SELECT * FROM project_assignment WHERE id = 'original'").get(), original)
+        assert.equal(db.prepare("SELECT COUNT(*) AS n FROM project_assignment WHERE ended_at IS NULL").get().n, 2)
+    } finally {
+        db.close()
+    }
+})
+
 test("migration normalizes legacy email while preserving identities, history and existing tasks", () => {
     const db = createLegacyDatabase()
 

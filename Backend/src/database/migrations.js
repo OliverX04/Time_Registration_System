@@ -38,18 +38,19 @@ function addInternStatisticsSettings(db) {
 
 function addActiveProjectAssignmentConstraint(db) {
     const duplicate = db.prepare(`
-        SELECT internship_id FROM project_assignment
+        SELECT internship_id, project_id FROM project_assignment
         WHERE ended_at IS NULL
-        GROUP BY internship_id HAVING COUNT(*) > 1
+        GROUP BY internship_id, project_id HAVING COUNT(*) > 1
     `).get()
 
     if (duplicate) {
-        throw new Error(`Project assignment migration stopped: internship ${duplicate.internship_id} has multiple active assignments. Resolve the conflicting assignments before starting the server.`)
+        throw new Error(`Project assignment migration stopped: internship ${duplicate.internship_id} has multiple active assignments to project ${duplicate.project_id}. Resolve the conflicting assignments before starting the server.`)
     }
 
     db.exec(`
-        CREATE UNIQUE INDEX IF NOT EXISTS idx_project_assignment_one_active
-        ON project_assignment(internship_id) WHERE ended_at IS NULL
+        DROP INDEX IF EXISTS idx_project_assignment_one_active;
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_project_assignment_active_pair
+        ON project_assignment(internship_id, project_id) WHERE ended_at IS NULL
     `)
 }
 

@@ -22,7 +22,7 @@ taskTimeRouter.post("/assignments", requireIntern, (req, res) => {
     }
 
     const result = db.transaction(() => {
-        const context = db.prepare(`
+        const memberships = db.prepare(`
             SELECT internship.id AS internshipId, project_assignment.project_id AS projectId
             FROM internship
             JOIN project_assignment
@@ -32,23 +32,24 @@ taskTimeRouter.post("/assignments", requireIntern, (req, res) => {
                 ON project.id = project_assignment.project_id
                 AND project.archived_at IS NULL
             WHERE internship.intern_id = ? AND internship.ended_at IS NULL
-        `).get(req.user.id)
+        `).all(req.user.id)
 
-        if (!context) {
+        if (!memberships.length) {
             return { status: 409, body: { error: "You need an active project before joining a task." } }
         }
 
-        const task = db.prepare("SELECT id FROM task WHERE id = ? AND project_id = ?").get(taskId, context.projectId)
+        const task = db.prepare("SELECT project_id FROM task WHERE id = ?").get(taskId)
+        const membership = memberships.find(row => row.projectId === task?.project_id)
 
-        if (!task) {
-            return { status: 404, body: { error: "Task not found in your active project." } }
+        if (!membership) {
+            return { status: 404, body: { error: "Task not found in your assigned projects." } }
         }
 
         const existing = db.prepare(`
             SELECT id
             FROM task_assignment
             WHERE internship_id = ? AND task_id = ? AND ended_at IS NULL
-        `).get(context.internshipId, task.id)
+        `).get(membership.internshipId, taskId)
 
         if (existing) {
             return { status: 200, body: { assignment: findActiveAssignmentDetails(existing.id, req.user.id) } }
@@ -57,7 +58,7 @@ taskTimeRouter.post("/assignments", requireIntern, (req, res) => {
         const insert = db.prepare(`
             INSERT INTO task_assignment (internship_id, task_id, assigned_by_user_id, assigned_at)
             VALUES (?, ?, ?, ?)
-        `).run(context.internshipId, task.id, req.user.id, new Date().toISOString())
+        `).run(membership.internshipId, taskId, req.user.id, new Date().toISOString())
         const { id } = db.prepare("SELECT id FROM task_assignment WHERE rowid = ?").get(insert.lastInsertRowid)
 
         return { status: 201, body: { assignment: findActiveAssignmentDetails(id, req.user.id) } }
@@ -309,12 +310,11 @@ taskTimeRouter.post("/management/assignments", requireSupervisor, (req, res) => 
         }
 
         const activeProjectAssignment = db.prepare(`
-            SELECT id, project_id AS projectId
-            FROM project_assignment
-            WHERE internship_id = ? AND ended_at IS NULL
-        `).get(internship.id)
+            SELECT id FROM project_assignment
+            WHERE internship_id = ? AND project_id = ? AND ended_at IS NULL
+        `).get(internship.id, task.projectId)
 
-        if (!activeProjectAssignment || activeProjectAssignment.projectId !== task.projectId) {
+        if (!activeProjectAssignment) {
             return {
                 status: 409,
                 body: { error: "Assign the Intern to this project before assigning the task." }

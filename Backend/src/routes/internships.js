@@ -55,19 +55,23 @@ internshipsRouter.get("/summary", requireSupervisor, (req, res) => {
     res.send(counts)
 })
 
-// PUT selects the current project; ending closes the record instead of deleting it.
+// Adding a project leaves the Intern's other project assignments active.
 internshipsRouter.put("/:internId/project-assignment", requireSupervisor, (req, res) => {
     const projectId = typeof req.body?.projectId === "string" ? req.body.projectId.trim() : ""
     if (!projectId) {
         return res.status(400).send({ error: "Please choose a project." })
     }
 
-    const result = changeProjectAssignment(req.params.internId, projectId)
+    const result = updateMembership(req.params.internId, projectId, addProject)
     res.status(result.status).send(result.body)
 })
 
 internshipsRouter.post("/:internId/project-assignment/end", requireSupervisor, (req, res) => {
-    const result = changeProjectAssignment(req.params.internId, null)
+    const projectId = typeof req.body?.projectId === "string" ? req.body.projectId.trim() : ""
+    if (req.body !== undefined && !projectId && (Array.isArray(req.body) || Object.keys(req.body ?? {}).length > 0)) {
+        return res.status(400).send({ error: "Please choose a project to end." })
+    }
+    const result = updateMembership(req.params.internId, projectId, endProject)
     res.status(result.status).send(result.body)
 })
 
@@ -106,7 +110,7 @@ internshipsRouter.patch("/:internId/statistics-settings", requireSupervisor, (re
     })
 })
 
-function changeProjectAssignment(internId, projectId) {
+function updateMembership(internId, projectId, update) {
     return db.transaction(() => {
         const intern = db.prepare("SELECT role, is_enabled FROM user_account WHERE id = ?").get(internId)
         if (!intern || intern.role !== "INTERN") {
@@ -116,43 +120,57 @@ function changeProjectAssignment(internId, projectId) {
         if (!intern.is_enabled || internships.length !== 1) {
             return { status: 409, body: { error: "Intern must have exactly one active internship and an enabled account." } }
         }
-        const internshipId = internships[0].id
-        if (projectId !== null) {
-            const project = db.prepare("SELECT archived_at FROM project WHERE id = ?").get(projectId)
-            if (!project) return { status: 404, body: { error: "Project not found." } }
-            if (project.archived_at !== null) {
-                return { status: 409, body: { error: "Archived projects cannot receive assignments." } }
-            }
-        }
-        const current = db.prepare("SELECT * FROM project_assignment WHERE internship_id = ? AND ended_at IS NULL").get(internshipId)
-        if (current?.project_id === projectId || (!current && projectId === null)) {
-            return { status: 200, body: { message: "Project assignment is already up to date." } }
-        }
-        const openTimer = db.prepare(`
-            SELECT 1 FROM task_time_entry tte
-            JOIN task_assignment ta ON ta.id = tte.task_assignment_id
-            WHERE ta.internship_id = ? AND tte.ended_at IS NULL
-        `).get(internshipId)
-        if (openTimer) {
-            return { status: 409, body: { error: "Finish open task time sessions before changing the project assignment." } }
-        }
-        const now = new Date().toISOString()
-        if (current) {
-            db.prepare("UPDATE project_assignment SET ended_at = ? WHERE id = ?").run(now, current.id)
-            db.prepare(`
-                UPDATE task_assignment SET ended_at = ?
-                WHERE internship_id = ? AND ended_at IS NULL
-                    AND task_id IN (SELECT id FROM task WHERE project_id = ?)
-            `).run(now, internshipId, current.project_id)
-        }
-        if (projectId !== null) {
-            db.prepare("INSERT INTO project_assignment (internship_id, project_id, assigned_at) VALUES (?, ?, ?)")
-                .run(internshipId, projectId, now)
-        }
-        return { status: current || projectId === null ? 200 : 201, body: { message: "Project assignment updated successfully." } }
+        return update(internships[0].id, projectId)
     }).immediate()
 }
 
+function addProject(internshipId, projectId) {
+    const project = db.prepare("SELECT archived_at FROM project WHERE id = ?").get(projectId)
+    if (!project) return { status: 404, body: { error: "Project not found." } }
+    if (project.archived_at !== null) {
+        return { status: 409, body: { error: "Archived projects cannot receive assignments." } }
+    }
+
+    const current = db.prepare(`
+        SELECT id FROM project_assignment WHERE internship_id = ? AND project_id = ? AND ended_at IS NULL
+    `).get(internshipId, projectId)
+    if (current) return { status: 200, body: { message: "Intern is already assigned to this project." } }
+
+    db.prepare("INSERT INTO project_assignment (internship_id, project_id, assigned_at) VALUES (?, ?, ?)")
+        .run(internshipId, projectId, new Date().toISOString())
+    return { status: 201, body: { message: "Project assignment added." } }
+}
+
+function endProject(internshipId, projectId) {
+    const current = db.prepare(`
+        SELECT id, project_id FROM project_assignment WHERE internship_id = ? AND ended_at IS NULL
+    `).all(internshipId)
+    // Older clients omit the project ID when ending their sole assignment.
+    if (!projectId && current.length > 1) {
+        return { status: 409, body: { error: "Choose which project assignment to end." } }
+    }
+    const assignment = projectId ? current.find(row => row.project_id === projectId) : current[0]
+    if (!assignment) return { status: 200, body: { message: "No active assignment to end." } }
+
+    const openTimer = db.prepare(`
+        SELECT 1 FROM task_time_entry e
+        JOIN task_assignment a ON a.id = e.task_assignment_id
+        JOIN task t ON t.id = a.task_id
+        WHERE a.internship_id = ? AND t.project_id = ? AND e.ended_at IS NULL
+    `).get(internshipId, assignment.project_id)
+    if (openTimer) {
+        return { status: 409, body: { error: "Finish open task time sessions in this project before ending its assignment." } }
+    }
+
+    const now = new Date().toISOString()
+    db.prepare("UPDATE project_assignment SET ended_at = ? WHERE id = ?").run(now, assignment.id)
+    db.prepare(`
+        UPDATE task_assignment SET ended_at = ?
+        WHERE internship_id = ? AND ended_at IS NULL
+            AND task_id IN (SELECT id FROM task WHERE project_id = ?)
+    `).run(now, internshipId, assignment.project_id)
+    return { status: 200, body: { message: "Project assignment ended." } }
+}
 
 internshipsRouter.get("/", requireSupervisor, (req, res) => {
     const interns = db.prepare(`
@@ -173,21 +191,24 @@ internshipsRouter.get("/", requireSupervisor, (req, res) => {
                 ORDER BY pa.ended_at DESC LIMIT 1) AS lastProjectName,
             i.id AS internshipId,
             i.started_at AS startedAt,
-            p.id AS currentProjectId,
-            p.name AS currentProjectName
+            (SELECT json_group_array(json_object('id', p.id, 'name', p.name) ORDER BY p.name COLLATE NOCASE, p.id)
+             FROM project_assignment pa JOIN project p ON p.id = pa.project_id
+             WHERE pa.internship_id = i.id AND pa.ended_at IS NULL) AS currentProjects
         FROM user_account u
-        LEFT JOIN internship i
-            ON i.intern_id = u.id
-            AND i.ended_at IS NULL
-        LEFT JOIN project_assignment pa
-            ON pa.internship_id = i.id
-            AND pa.ended_at IS NULL
-        LEFT JOIN project p ON p.id = pa.project_id
+        LEFT JOIN internship i ON i.intern_id = u.id AND i.ended_at IS NULL
         WHERE u.role = 'INTERN'
         ORDER BY u.first_name, u.last_name
     `).all()
 
-    res.send({ interns: interns.map((intern) => ({ ...intern, workingDays: JSON.parse(intern.workingDays) })) })
+    res.send({ interns: interns.map((intern) => {
+        const currentProjects = JSON.parse(intern.currentProjects)
+        const soleProject = currentProjects.length === 1 ? currentProjects[0] : null
+        return {
+            ...intern, workingDays: JSON.parse(intern.workingDays), currentProjects,
+            currentProjectId: soleProject?.id ?? null,
+            currentProjectName: soleProject?.name ?? null
+        }
+    }) })
 })
 
 internshipsRouter.post("/:internId/activate", requireSupervisor, (req, res) => {

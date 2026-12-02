@@ -60,7 +60,7 @@ function Register() {
         <div className="auth-page">
             <div className="auth-card">
                 <h1>Create Account</h1>
-                <p className="auth-subtitle">Register as an intern to access the system.</p>
+                <p className="auth-subtitle">Register as an Intern. A Supervisor will activate your internship before you can sign in.</p>
                 <form onSubmit={handleRegister} noValidate>
                     <div className="name-row">
                         <div className="form-group">

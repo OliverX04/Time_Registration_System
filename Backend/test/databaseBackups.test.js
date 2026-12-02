@@ -40,6 +40,10 @@ test("scheduled backups support Supervisor-only configuration, deletion, restore
     `)
     insert.run(supervisor.id, supervisor.email, supervisor.role)
     insert.run(intern.id, intern.email, intern.role)
+    database.default.prepare(`
+        INSERT INTO supervisor_invitation (issued_by_user_id, first_name, last_name, email, token_hash, expires_at)
+        VALUES (?, 'Invited', 'Supervisor', 'invite@example.test', 'fixture-hash', '2099-01-01T00:00:00Z')
+    `).run(supervisor.id)
     assert.equal(database.default.pragma("journal_mode = WAL", { simple: true }), "wal")
 
     t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-11-17T14:00:00Z") })
@@ -112,6 +116,7 @@ test("scheduled backups support Supervisor-only configuration, deletion, restore
     const readName = () => database.default.prepare("SELECT first_name FROM user_account WHERE id = ?").pluck().get(intern.id)
     assert.equal((await request(restoreToken, restorePoint)).status, 200)
     assert.equal(readName(), "Original")
+    assert.equal(database.default.prepare("SELECT COUNT(*) FROM supervisor_invitation WHERE used_at IS NULL").pluck().get(), 0)
     assert.equal((await request(restoreToken)).status, 401)
 
     const nextToken = createToken(supervisor)

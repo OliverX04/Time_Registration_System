@@ -4,11 +4,10 @@ import assert from "node:assert/strict"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
-import Database from "better-sqlite3"
+import { createHash } from "node:crypto"
 import { hashPassword, comparePassword } from "../src/security/password.js"
 
-const backendDir = fileURLToPath(new URL("../", import.meta.url))
+const invitationRoute = "/supervisors/invitations"
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "supervisors-test-"))
 const databasePath = path.join(tempDir, "database.sqlite")
 const password = "test-password"
@@ -84,29 +83,46 @@ function registration(email = "new-supervisor@example.com") {
     return {
         firstName: "New",
         lastName: "Supervisor",
-        email,
-        password
+        email
     }
 }
 
 test("unauthenticated users cannot register Supervisors", async () => {
-    const result = await request("/supervisors", registration())
+    const result = await request(invitationRoute, registration())
     assert.equal(result.response.status, 401)
 })
 
 test("Interns cannot register Supervisors", async () => {
-    const result = await request("/supervisors", registration(), internToken)
+    const result = await request(invitationRoute, registration(), internToken)
     assert.equal(result.response.status, 403)
 })
 
-test("an existing Supervisor can register another Supervisor", async () => {
+test("a Supervisor issues a private link and the recipient creates the account once", async () => {
     const result = await request(
-        "/supervisors",
+        invitationRoute,
         registration(" NEW-SUPERVISOR@Example.com "),
         supervisorToken
     )
 
     assert.equal(result.response.status, 201)
+    assert.equal(result.response.headers.get("cache-control"), "no-store")
+    const invitation = db.prepare("SELECT * FROM supervisor_invitation WHERE email = ?").get("new-supervisor@example.com")
+    assert.equal(invitation.token_hash, createHash("sha256").update(result.body.token).digest("hex"))
+    assert.equal(invitation.used_at, null)
+    assert.ok(Date.parse(invitation.expires_at) > Date.now())
+    assert.equal(db.prepare("SELECT id FROM user_account WHERE email = ?").get(invitation.email), undefined)
+
+    const check = () => request(`${invitationRoute}/check`, { token: result.body.token })
+    const preview = await check()
+    assert.equal(preview.response.status, 200)
+    assert.equal(preview.response.headers.get("cache-control"), "no-store")
+    assert.deepEqual(preview.body, { emailHint: "n…@example.com" })
+
+    const accept = () => request(`${invitationRoute}/accept`, { token: result.body.token, password })
+    const responses = await Promise.all([accept(), accept()])
+    assert.deepEqual(responses.map(item => item.response.status).sort(), [201, 410])
+    assert.equal((await check()).response.status, 410)
+    assert.ok(db.prepare("SELECT used_at FROM supervisor_invitation WHERE email = ?").pluck().get(invitation.email))
 
     const account = db.prepare(
         "SELECT * FROM user_account WHERE email = ?"
@@ -131,12 +147,42 @@ test("an existing Supervisor can register another Supervisor", async () => {
 
 test("duplicate Supervisor emails are rejected", async () => {
     const result = await request(
-        "/supervisors",
+        invitationRoute,
         registration("NEW-SUPERVISOR@example.com"),
         supervisorToken
     )
 
     assert.equal(result.response.status, 409)
+})
+
+test("reissuing an invitation replaces the old link and expired links cannot be accepted", async () => {
+    const details = registration("replacement@example.com")
+    const first = await request(invitationRoute, details, supervisorToken)
+    const second = await request(invitationRoute, details, supervisorToken)
+    assert.equal(first.response.status, 201)
+    assert.equal(second.response.status, 201)
+    assert.notEqual(first.body.token, second.body.token)
+    const accept = token => request(`${invitationRoute}/accept`, { token, password })
+    assert.equal((await accept(first.body.token)).response.status, 410)
+
+    db.prepare("UPDATE supervisor_invitation SET expires_at = ? WHERE email = ?").run("2000-01-01T00:00:00.000Z", details.email)
+    const expired = await request(`${invitationRoute}/check`, { token: second.body.token })
+    const invalid = await request(`${invitationRoute}/check`, { token: "invalid" })
+    assert.equal(expired.response.status, 410)
+    assert.equal(invalid.response.status, 410)
+    assert.deepEqual(expired.body, invalid.body)
+    assert.equal((await accept(second.body.token)).response.status, 410)
+    assert.equal(db.prepare("SELECT id FROM user_account WHERE email = ?").get(details.email), undefined)
+})
+
+test("accepting an invitation preserves an existing Intern account with the same email", async () => {
+    const details = registration("later-intern@example.com")
+    const issued = await request(invitationRoute, details, supervisorToken)
+    assert.equal(issued.response.status, 201)
+    assert.equal((await request("/signup", { ...details, password })).response.status, 201)
+    const result = await request(`${invitationRoute}/accept`, { token: issued.body.token, password })
+    assert.equal(result.response.status, 409)
+    assert.equal(db.prepare("SELECT role FROM user_account WHERE email = ?").pluck().get(details.email), "INTERN")
 })
 
 test("disabled Supervisors cannot register another Supervisor", async () => {
@@ -145,7 +191,7 @@ test("disabled Supervisors cannot register another Supervisor", async () => {
     ).run("existing@example.com")
 
     const result = await request(
-        "/supervisors",
+        invitationRoute,
         registration("another@example.com"),
         supervisorToken
     )

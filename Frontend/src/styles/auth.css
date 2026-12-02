@@ -307,45 +307,44 @@
     }
 }
 
-/* Supervisor dashboard shortcuts */
-
-/* Supervisor dashboard */
-
-.dashboard-welcome {
-    padding-bottom: 24px;
-    border-bottom: 1px solid #e5e7eb;
+.home-card {
+    align-self: flex-start;
+    max-width: 860px;
+    overflow-wrap: anywhere;
 }
 
-.dashboard-label {
-    display: block;
-    margin-bottom: 12px;
-    color: #64748b;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-}
-
-.dashboard-welcome h1 {
+.home-card h1 {
     text-align: left;
-    margin-bottom: 10px;
 }
 
-.dashboard-welcome p {
-    margin: 0;
-    color: #64748b;
-    font-size: 15px;
-}
-
-/* Quick access section */
-
-.dashboard-shortcuts {
-    margin-top: 28px;
-}
-
-.dashboard-shortcuts h2 {
-    margin-bottom: 18px;
+.home-card h2 {
+    margin: 22px 0 12px;
     color: #1f2937;
     font-size: 20px;
+}
+
+.home-card .task-section h2 {
+    margin-top: 0;
+}
+
+.home-card p {
+    line-height: 1.5;
+}
+
+.home-card section > a {
+    color: #1d4ed8;
+    font-weight: 600;
+}
+
+.home-retry {
+    margin-bottom: 12px;
+    padding: 8px 14px;
+    border: 1px solid #94a3b8;
+    border-radius: 6px;
+    background: white;
+    color: #1f2937;
+    font: inherit;
+    cursor: pointer;
 }
 
 .dashboard-shortcut-grid {
@@ -379,8 +378,10 @@
     outline-offset: 3px;
 }
 
-.dashboard-shortcut-icon {
-    font-size: 24px;
+.home-count {
+    font-size: 28px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
 }
 
 .dashboard-shortcut strong {
@@ -388,13 +389,11 @@
     font-size: 16px;
 }
 
-.dashboard-shortcut-description {
-    color: #64748b;
-    font-size: 13px;
-    line-height: 1.5;
-}
-
 @media (max-width: 600px) {
+    .home-card {
+        padding: 20px;
+    }
+
     .dashboard-shortcut-grid {
         grid-template-columns: 1fr;
     }

@@ -163,29 +163,6 @@
     .attendance-button {
         width: 100%;
     }
-
-    .app-layout:has(.attendance-history-card) {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .app-layout:has(.attendance-history-card) .sidebar {
-        position: static;
-        height: auto;
-        padding: 8px;
-    }
-
-    .app-layout:has(.attendance-history-card) .sidebar-navigation {
-        flex-direction: row;
-        flex-wrap: wrap;
-    }
-
-    .app-layout:has(.attendance-history-card) .sidebar-link {
-        width: auto;
-    }
-
-    .app-content:has(.attendance-history-card) {
-        padding: 12px;
-    }
 }
 .attendance-history-link {
     color: #4b5563;

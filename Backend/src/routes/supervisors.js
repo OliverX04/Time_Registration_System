@@ -1,88 +1,90 @@
+import { createHash, randomBytes } from "node:crypto"
 import express from "express"
 import db from "../database/db.js"
+import { trackDatabaseWork } from "../database/pendingWork.js"
 import { requireAuth } from "../security/requireAuth.js"
 import { hashPassword } from "../security/password.js"
-import { validateRegistration } from "../validation/accounts.js"
+import { validateAccountDetails } from "../validation/accounts.js"
 
 export const supervisorsRouter = express.Router()
+const invitationLifetime = 24 * 60 * 60 * 1000
+const unavailable = { error: "This invitation is unavailable. Ask a Supervisor for a new link." }
+const existingAccount = { error: "An account with this email already exists." }
 
-supervisorsRouter.use(requireAuth)
-
-function requireSupervisor(req, res, next) {
-    if (typeof req.user?.id !== "string") {
-        return res.status(401).send({ error: "Unauthorized" })
-    }
-
-    const user = db.prepare(
-        "SELECT role, is_enabled FROM user_account WHERE id = ?"
-    ).get(req.user.id)
-
-    if (!user || !user.is_enabled || user.role !== "SUPERVISOR") {
-        return res.status(403).send({
-            error: "Only active Supervisors can register other Supervisors."
-        })
-    }
-
-    next()
+function tokenHash(token) {
+    return createHash("sha256").update(token).digest("hex")
 }
-supervisorsRouter.post("/", requireSupervisor, async (req, res) => {
-    const { values, fieldErrors } = validateRegistration(req.body)
 
-    if (Object.keys(fieldErrors).length > 0) {
-        return res.status(400).send({
-            error: "Please correct the registration fields.",
-            fieldErrors
-        })
+function hashFromLink(token) {
+    return typeof token === "string" && /^[A-Za-z0-9_-]{43}$/.test(token) ? tokenHash(token) : null
+}
+
+function pendingInvitation(hash) {
+    return db.prepare(`
+        SELECT i.first_name, i.last_name, i.email FROM supervisor_invitation i
+        JOIN user_account issuer ON issuer.id = i.issued_by_user_id
+        WHERE i.token_hash = ? AND i.used_at IS NULL AND i.expires_at > ?
+          AND issuer.role = 'SUPERVISOR' AND issuer.is_enabled = 1
+    `).get(hash, new Date().toISOString())
+}
+
+supervisorsRouter.post("/invitations", requireAuth, (req, res) => {
+    if (typeof req.user?.id !== "string") return res.status(401).json({ error: "Unauthorized" })
+    const issuer = db.prepare("SELECT 1 FROM user_account WHERE id = ? AND role = 'SUPERVISOR' AND is_enabled = 1").get(req.user.id)
+    if (!issuer) return res.status(403).json({ error: "Only enabled Supervisors can invite another Supervisor." })
+
+    const { values, fieldErrors } = validateAccountDetails(req.body)
+    if (Object.keys(fieldErrors).length) return res.status(400).json({ error: "Check the highlighted fields.", fieldErrors })
+    if (db.prepare("SELECT 1 FROM user_account WHERE email = ?").get(values.email)) {
+        return res.status(409).json({ ...existingAccount, fieldErrors: { email: existingAccount.error } })
     }
 
-    const existingUser = db.prepare(
-        "SELECT id FROM user_account WHERE email = ?"
-    ).get(values.email)
-
-    if (existingUser) {
-        return res.status(409).send({
-            error: "An account with this email already exists.",
-            fieldErrors: {
-                email: "This email address is already registered."
-            }
-        })
-    }
-
-    try {
-        const passwordHash = await hashPassword(values.password)
-
-        db.prepare(`
-            INSERT INTO user_account (
-                first_name,
-                last_name,
-                email,
-                password_hash,
-                role,
-                is_enabled
-            )
-            VALUES (?, ?, ?, ?, 'SUPERVISOR', 1)
-        `).run(
-            values.firstName,
-            values.lastName,
-            values.email,
-            passwordHash
-        )
-
-        return res.status(201).send({
-            message: "Supervisor registered successfully."
-        })
-    } catch (err) {
-        if (err.code === "SQLITE_CONSTRAINT_UNIQUE") {
-            return res.status(409).send({
-                error: "An account with this email already exists.",
-                fieldErrors: {
-                    email: "This email address is already registered."
-                }
-            })
-        }
-
-        return res.status(500).send({
-            error: "Could not register Supervisor."
-        })
-    }
+    const token = randomBytes(32).toString("base64url")
+    const expiresAt = new Date(Date.now() + invitationLifetime).toISOString()
+    db.prepare(`
+        INSERT INTO supervisor_invitation (issued_by_user_id, first_name, last_name, email, token_hash, expires_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(email) DO UPDATE SET issued_by_user_id = excluded.issued_by_user_id,
+            first_name = excluded.first_name, last_name = excluded.last_name, token_hash = excluded.token_hash,
+            expires_at = excluded.expires_at, used_at = NULL
+    `).run(req.user.id, values.firstName, values.lastName, values.email, tokenHash(token), expiresAt)
+    res.set("Cache-Control", "no-store").status(201).json({ email: values.email, token, expiresAt })
 })
+
+supervisorsRouter.post("/invitations/check", (req, res) => {
+    res.set("Cache-Control", "no-store")
+    const hash = hashFromLink(req.body?.token)
+    const invitation = hash && pendingInvitation(hash)
+    if (!invitation || db.prepare("SELECT 1 FROM user_account WHERE email = ?").get(invitation.email)) {
+        return res.status(410).json(unavailable)
+    }
+    const [name, domain] = invitation.email.split("@")
+    res.json({ emailHint: `${name[0]}…@${domain}` })
+})
+
+supervisorsRouter.post("/invitations/accept", trackDatabaseWork(async (req, res) => {
+    res.set("Cache-Control", "no-store")
+    const { token, password } = req.body ?? {}
+    const hash = hashFromLink(token)
+    if (!hash || !pendingInvitation(hash)) return res.status(410).json(unavailable)
+    if (typeof password !== "string" || !password.length || Buffer.byteLength(password, "utf8") > 72) {
+        return res.status(400).json({ error: "Enter a password of up to 72 UTF-8 bytes." })
+    }
+
+    const passwordHash = await hashPassword(password)
+    const result = db.transaction(() => {
+        // The link may have expired, been replaced or been used during password hashing.
+        const invitation = pendingInvitation(hash)
+        if (!invitation) return { status: 410, body: unavailable }
+        if (db.prepare("SELECT 1 FROM user_account WHERE email = ?").get(invitation.email)) {
+            return { status: 409, body: existingAccount }
+        }
+        db.prepare(`
+            INSERT INTO user_account (first_name, last_name, email, password_hash, role, is_enabled)
+            VALUES (?, ?, ?, ?, 'SUPERVISOR', 1)
+        `).run(invitation.first_name, invitation.last_name, invitation.email, passwordHash)
+        db.prepare("UPDATE supervisor_invitation SET used_at = ? WHERE token_hash = ?").run(new Date().toISOString(), hash)
+        return { status: 201, body: { email: invitation.email } }
+    }).immediate()
+    res.status(result.status).json(result.body)
+}))

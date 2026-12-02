@@ -149,6 +149,16 @@ attendanceRouter.delete("/management/sessions/:sessionId", requireSupervisor, (r
 
 attendanceRouter.use(requireIntern)
 
+attendanceRouter.get("/reviewed-decisions", (req, res) => {
+    const requests = db.prepare(`
+        SELECT r.id, r.status
+        FROM attendance_correction_request r
+        JOIN internship i ON i.id = r.internship_id
+        WHERE i.intern_id = ? AND r.status IN ('APPROVED', 'REJECTED')
+    `).all(req.user.id)
+    res.send({ requests })
+})
+
 attendanceRouter.get("/history", (req, res) => {
     const sessions = findSessionsForIntern(req.user.id)
     const internships = db.prepare(`

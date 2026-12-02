@@ -47,7 +47,7 @@ function Register() {
         setIsSubmitting(true)
         try {
             await registerUser(values.firstName, values.lastName, values.email, password)
-            navigate("/login")
+            navigate("/login", { replace: true, state: { registeredEmail: values.email } })
         } catch (err) {
             setError(err.message)
             setFieldErrors(err.fieldErrors || {})

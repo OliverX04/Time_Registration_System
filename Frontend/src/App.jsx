@@ -15,11 +15,13 @@ import ChangePassword from "./pages/ChangePassword.jsx"
 import DatabaseBackups from "./pages/DatabaseBackups.jsx"
 import ProtectedRoute from "./components/ProtectedRoute.jsx"
 import RegisterSupervisor from "./pages/RegisterSupervisor.jsx"
+import AcceptSupervisorInvitation from "./pages/AcceptSupervisorInvitation.jsx"
 import "./styles/auth.css"
 
 function App() {
     return (
         <Routes>
+            <Route path="/accept-invitation" element={<AcceptSupervisorInvitation />} />
             <Route
                 path="/register"
                 element={<Register />}

@@ -18,21 +18,29 @@ export function CorrectionDetails({ request }) {
 export default function AttendanceCorrectionRequests({ onApproved, disabled, busy, setBusy }) {
     const [requests, setRequests] = useState(null)
     const [error, setError] = useState("")
+    const [loadError, setLoadError] = useState("")
     const [version, setVersion] = useState(0)
 
     useEffect(() => {
+        if (busy) return
         let active = true
         getAttendanceCorrectionRequests().then(
             ({ requests }) => {
                 if (active) {
                     setRequests(requests)
+                    setLoadError("")
                     window.dispatchEvent(new Event(attendanceQueueChanged))
                 }
             },
-            (err) => { if (active) setError(err.message) }
+            (err) => { if (active) setLoadError(err.message) }
         )
-        return () => { active = false }
-    }, [version])
+        const refresh = () => setVersion((current) => current + 1)
+        window.addEventListener("focus", refresh)
+        return () => {
+            active = false
+            window.removeEventListener("focus", refresh)
+        }
+    }, [version, busy])
 
     async function review(request, decision) {
         if (busy || disabled) return
@@ -57,14 +65,15 @@ export default function AttendanceCorrectionRequests({ onApproved, disabled, bus
                 <div className="attendance-request-queue-actions">
                     <Link className="attendance-history-link" to="corrections">Show history</Link>
                     <button className="attendance-action attendance-queue-reload" type="button"
-                        aria-label="Refresh requests" title="Refresh requests" disabled={busy || (!requests && !error)}
-                        onClick={() => { setRequests(null); setError(""); setVersion((current) => current + 1) }}>
+                        aria-label="Refresh requests" title="Refresh requests" disabled={busy || (!requests && !loadError)}
+                        onClick={() => { setRequests(null); setError(""); setLoadError(""); setVersion((current) => current + 1) }}>
                         <span aria-hidden="true">↻</span>
                     </button>
                 </div>
             </div>
             {error && <p className="error-message" role="alert">{error}</p>}
-            {!requests && !error && <p className="attendance-muted" role="status">Loading requests…</p>}
+            {loadError && <p className="error-message" role="alert">{loadError}</p>}
+            {!requests && !loadError && <p className="attendance-muted" role="status">Loading requests…</p>}
             {requests?.length === 0 && <p className="attendance-muted">No pending requests.</p>}
             {requests?.map((request) => (
                 <article className="attendance-correction-form" key={request.id}>

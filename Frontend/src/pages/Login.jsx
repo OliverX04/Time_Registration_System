@@ -3,16 +3,18 @@ import { Link, useLocation, useNavigate } from "react-router-dom"
 import { loginUser } from "../services/authService.js"
 
 function Login() {
-    const [email, setEmail] = useState("")
+    const { state } = useLocation()
+    const [email, setEmail] = useState(state?.registeredEmail || "")
     const [password, setPassword] = useState("")
     const [error, setError] = useState("")
+    const [isSubmitting, setIsSubmitting] = useState(false)
 
     const navigate = useNavigate()
-    const { state } = useLocation()
 
     async function handleLogin(event) {
         event.preventDefault()
-
+        if (isSubmitting) return
+        setIsSubmitting(true)
         setError("")
 
         try {
@@ -27,6 +29,8 @@ function Login() {
             }
         } catch (err) {
             setError(err.message)
+        } finally {
+            setIsSubmitting(false)
         }
     }
 
@@ -38,6 +42,12 @@ function Login() {
                 <p className="auth-subtitle">
                     Log in to access your account.
                 </p>
+
+                {state?.registeredEmail === email && (
+                    <p className="success-message" role="status">
+                        Account created. A Supervisor must activate your internship before you can log in.
+                    </p>
+                )}
 
                 {state?.passwordChanged && (
                     <p className="success-message" role="status">
@@ -60,6 +70,7 @@ function Login() {
                         <input
                             id="email"
                             type="email"
+                            autoComplete="username"
                             value={email}
                             onChange={(event) =>
                                 setEmail(event.target.value)
@@ -76,6 +87,7 @@ function Login() {
                         <input
                             id="password"
                             type="password"
+                            autoComplete="current-password"
                             value={password}
                             onChange={(event) =>
                                 setPassword(event.target.value)
@@ -85,7 +97,7 @@ function Login() {
                     </div>
 
                     {error && (
-                        <p className="error-message">
+                        <p className="error-message" role="alert">
                             {error}
                         </p>
                     )}
@@ -93,8 +105,9 @@ function Login() {
                     <button
                         type="submit"
                         className="auth-button"
+                        disabled={isSubmitting}
                     >
-                        Log In
+                        {isSubmitting ? "Signing in…" : "Log In"}
                     </button>
                 </form>
 

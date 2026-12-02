@@ -19,6 +19,17 @@ CREATE TABLE IF NOT EXISTS user_account (
     working_days TEXT NOT NULL DEFAULT '[1,2,3,4,5]'
 );
 
+CREATE TABLE IF NOT EXISTS supervisor_invitation (
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    issued_by_user_id TEXT NOT NULL REFERENCES user_account(id),
+    first_name TEXT NOT NULL,
+    last_name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    used_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS internship (
     id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
     intern_id TEXT NOT NULL,

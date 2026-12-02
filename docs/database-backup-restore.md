@@ -8,7 +8,7 @@ Select **Backup now** to save the current database immediately. The new **Manual
 2. Select a restore point and confirm **Restore database**. Changes made after that point are rolled back, including changes to accounts and passwords.
 3. Sign in again with credentials that were valid at the selected point. Check the expected projects, attendance and task-time entries.
 
-The server validates the chosen copy and saves a **Before restore** snapshot of the current database before replacing it. To undo a restore, select that snapshot after signing in again. Every successful restore invalidates existing sessions.
+The server validates the chosen copy and saves a **Before restore** snapshot of the current database before replacing it. To undo a restore, select that snapshot after signing in again. Every successful restore invalidates existing sessions and pending Supervisor setup links. A Supervisor can issue a new invitation after signing in again.
 
 To remove a snapshot, open the restore point list, select the trash icon beside the snapshot, and confirm deletion. Deleting a snapshot removes that restore point and prevents the scheduler from recreating the same run.
 

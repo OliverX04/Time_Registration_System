@@ -2,7 +2,7 @@
 
 VIA internship time registration project. The frontend uses React and Vite. The backend uses Node.js, Express and SQLite.
 
-## Run locally on Windows
+## Run on Windows
 
 Tested with Node.js 24.13.0 and npm 11.6.2 on Windows x64. Install Node.js first, then open PowerShell in the repository folder.
 
@@ -11,34 +11,39 @@ Tested with Node.js 24.13.0 and npm 11.6.2 on Windows x64. Install Node.js first
 ```powershell
 cd Backend
 npm.cmd ci --ignore-scripts
-Copy-Item .env.example .env
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
 The install command uses the native binaries shipped with the pinned packages. It works on the tested Windows setup. If a different platform cannot load a native module, install with `npm.cmd ci` and follow the package's native build requirements.
 
-Edit `Backend/.env`: choose your own `JWT_SECRET` and the first Supervisor's name, email and password. The example credentials are placeholders. A password is required, but there are no strength rules yet. Passwords are hashed before storage.
+For a new installation, set `JWT_SECRET` and the first Supervisor's name, email and password in `Backend/.env`. The example credentials are placeholders. A password is required, but there are no strength rules yet. Passwords are hashed before storage.
 
 ```powershell
 npm.cmd run db:init
 npm.cmd run db:seed-supervisor
-npm.cmd start
 ```
 
-The server listens on port 3000. The first-Supervisor script creates one account only when no Supervisor exists. Running it again does not reset an existing account.
+The first-Supervisor script creates one account only when no Supervisor exists. Running it again does not reset an existing account.
 
 SQLite is a library used by the backend. Its database file is created at `Backend/data/database.sqlite`; a separate database server is not needed for local development. Existing databases are migrated automatically when the backend starts. Supervisors can schedule and restore snapshots from [Database backups](docs/database-backup-restore.md). If old accounts have conflicting email addresses after trimming and converting to lowercase, startup stops with a clear error so the addresses can be corrected without merging or deleting accounts.
 
-### 2. Start the frontend in a second terminal
+### 2. Build the frontend and start the server
 
 From the repository folder:
 
 ```powershell
 cd Frontend
 npm.cmd ci
-npm.cmd run dev
+npm.cmd run build
+cd ..\Backend
+npm.cmd start
 ```
 
-Open the URL printed by Vite, normally `http://localhost:5173`. Keep both terminals running. VS Code can edit the project and host the terminals; Node.js runs the backend application.
+Open `http://localhost:3100` on the host PC. Node.js serves both the website and its API. Leave `VITE_API_URL` unset for this build so the browser uses the same address for both. Set `PORT` in `Backend/.env` if the server needs a different port.
+
+To test from another device on the school network, open the PC’s network address and port, for example `http://<host-ip>:3100`. Use the shared address when creating Supervisor invitation links for another device.
+
+For local development, start the backend with `npm.cmd start` in `Backend`, then run `npm.cmd run dev` in `Frontend` in another terminal. Open the URL printed by Vite. Its default API address is `http://127.0.0.1:3100`. If you change the development API address or port, set `VITE_API_URL` before starting Vite.
 
 ### 3. Run checks
 
@@ -63,28 +68,28 @@ Public registration has four fields: first name, last name, email and password. 
 
 Validation runs in the browser for quick feedback and on the server for enforcement. Any non-empty password is accepted for now, including short passwords. Passwords are not trimmed. Registration and first-Supervisor setup store salted bcrypt hashes with a cost of 10; login compares the entered password against that hash. Bcrypt considers only the first 72 bytes of a password. Password strength rules and a possible move to Argon2 are separate tasks.
 
-Public registration always creates an enabled Intern account without an Internship record. It cannot create a Supervisor account.
+Public registration creates an Intern account that can sign in once a Supervisor activates the internship. To add another Supervisor, open **Invite Supervisor** and share the setup link privately with the recipient. The link works once and expires after 24 hours. The recipient chooses their own password.
 
 ## Project management
 
 Supervisors can create, edit and archive projects from their dashboard. A project name is required and has a limit of 100 characters; the optional description has a limit of 2,000 characters. Editing changes the existing project, preserving its identity and related records.
 
-Archiving sets `archived_at`. It removes the project from the default active list and prevents editing or adding tasks. Supervisors can select **Show archived projects** and **View Tasks** to inspect its retained tasks. Archiving does not delete tasks, assignments, attendance or task-time records. A project with an open Intern assignment cannot be archived until that assignment is ended or moved. Repeating an archive request keeps the original archive timestamp.
+Archiving sets `archived_at`. It removes the project from the default active list and prevents editing or adding tasks. Supervisors can select **Show archived projects** and **View archived tasks** to inspect its retained tasks. Archiving does not delete tasks, assignments, attendance or task-time records. A project with an open Intern assignment cannot be archived until that assignment is ended or moved. Repeating an archive request keeps the original archive timestamp.
 
 Project-management requests check the user's current account and role in the database, as well as their JWT. An old Supervisor token does not give project-management access after that account is disabled, deleted or demoted.
 
-Intern-to-project assignment implementation is a separate task. Its future endpoint must refuse archived projects and enforce at most one active project assignment per internship. The [wireframes](docs/wireframes/project-management.svg) include that planned screen; [screen notes](docs/wireframes/README.md) explain it. The current task-definition panel remains available for active projects.
+On **Interns**, choose a project for an active Intern and select **Save**. Choose **Unassigned** and save to end the assignment. Each internship can have one current project. **View tasks** opens an active project's task list. If an assignment blocks archiving, **View assigned Interns** opens the matching list.
 
 ### Project API
 
 | Request | Purpose |
 | --- | --- |
-| `GET /projects` | List active projects for a logged-in, enabled account. |
+| `GET /projects` | List active projects. Interns see only their current project. |
 | `GET /projects?includeArchived=true` | Include archived projects; Supervisor only. |
 | `POST /projects` | Create a project; Supervisor only. |
 | `PATCH /projects/:projectId` | Edit name and/or description; Supervisor only. |
 | `POST /projects/:projectId/archive` | Archive a project; Supervisor only. |
-| `GET /projects/:projectId/tasks` | Read project tasks, including retained tasks after archive. |
+| `GET /projects/:projectId/tasks` | Read tasks in an accessible project. Supervisors can also view archived tasks. |
 | `POST /projects/:projectId/tasks` | Create a task in an active project. |
 
 Create/edit bodies contain `name` and `description`. Validation errors return HTTP 400 with `error` and `fieldErrors`; missing projects return 404; an archive or archived-project conflict returns 409. The server sets the creator from the authenticated account.
@@ -92,14 +97,14 @@ Create/edit bodies contain `name` and `description`. Validation errors return HT
 ## Manual test checklist
 
 1. Submit an empty registration form: field errors should appear. Try a malformed email and an empty password.
-2. Register with valid names, email and a simple password such as `a`. Log in with the new Intern account. Register again using the same email in different capitals: the duplicate must be refused.
-3. Log out and log in with the seeded Supervisor. Select **New Project**. Submit an empty name, then create a project with a name and description.
-4. Find the new project in **Manage Projects** and in the task panel's project selector. Create a task using the existing task form.
+2. Register a test Intern. Confirm the login page asks for activation and that a duplicate email with different capitalisation is refused.
+3. Sign in as a Supervisor, activate the Intern and confirm the Intern can now sign in. Select **New Project**. Submit an empty name, then create a project with a name and description.
+4. Open the project with **View tasks** and create a task.
 5. Edit the project's name and description. Its task should remain, and the task selector should show the new name.
 6. Select **Archive**, then cancel: the project should remain active. Repeat and confirm: it should leave both active lists.
-7. Select **Show archived projects**. The project should be marked Archived. **View Tasks** should still show its task; Edit and Archive actions should be absent.
+7. Select **Show archived projects**. **View archived tasks** should show the retained task. Edit and Archive actions should be absent.
 8. Restart the backend. The project and archive state should still be present.
-9. Start a task draft under one project, then edit a different project. The selected project and draft should stay. Archive the draft's project: the draft remains, and Create Task is disabled until you choose an active project.
+9. Invite a test Supervisor. Open the link in a separate browser profile, choose a password and sign in. Confirm the same link cannot be used again.
 
 The automated backend tests also cover archive refusal with active assignments, preservation of recorded history, old-database migration, Intern permission refusal and revoked Supervisor access.
 

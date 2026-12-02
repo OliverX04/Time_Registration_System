@@ -41,7 +41,12 @@ function AttendanceHistory() {
         }
 
         loadHistory()
-        return () => { cancelled = true }
+        const refresh = () => setVersion((current) => current + 1)
+        window.addEventListener("focus", refresh)
+        return () => {
+            cancelled = true
+            window.removeEventListener("focus", refresh)
+        }
     }, [version, userId])
 
     return (
@@ -75,7 +80,7 @@ function AttendanceHistory() {
                             </article>)}
                         </div>
                     )}
-                    {pendingRequests.length === 0 && <p>You don't have any pending requests :D</p>}
+                    {pendingRequests.length === 0 && <p>No pending correction requests.</p>}
                     {pendingRequests.map((request) => <article className="attendance-correction-form" key={request.id}>
                         <strong>Pending</strong>
                         <CorrectionDetails request={request} />

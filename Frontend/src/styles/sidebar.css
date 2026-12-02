@@ -74,6 +74,22 @@
     outline-offset: 2px;
 }
 
+.skip-link {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 20;
+    transform: translateY(calc(-100% - 12px));
+    padding: 10px 14px;
+    border-radius: 6px;
+    background: white;
+    color: #1d4ed8;
+}
+
+.skip-link:focus {
+    transform: translateY(0);
+}
+
 .app-content {
     display: flex;
     justify-content: center;
@@ -82,17 +98,13 @@
     padding: 24px;
 }
 
-.app-layout:has(.dashboard-welcome, .task-workspace) {
-    min-width: 480px;
-}
-
 @media (max-width: 600px) {
-    .app-layout:has(.register-supervisor-card) {
+    .app-layout {
         grid-template-columns: minmax(0, 1fr);
         align-content: start;
     }
 
-    .app-layout:has(.register-supervisor-card) .sidebar {
+    .sidebar {
         position: static;
         height: auto;
         padding: 8px;
@@ -100,16 +112,16 @@
         border-bottom: 1px solid #e2e8f0;
     }
 
-    .app-layout:has(.register-supervisor-card) .sidebar-navigation {
+    .sidebar-navigation {
         flex-direction: row;
         flex-wrap: wrap;
     }
 
-    .app-layout:has(.register-supervisor-card) .sidebar-link {
+    .sidebar-link {
         width: auto;
     }
 
-    .app-content:has(.register-supervisor-card) {
+    .app-content {
         padding: 12px;
     }
 }

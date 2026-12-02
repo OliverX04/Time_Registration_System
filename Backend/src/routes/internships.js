@@ -43,6 +43,18 @@ function requireSupervisor(req, res, next) {
     next()
 }
 
+internshipsRouter.get("/summary", requireSupervisor, (req, res) => {
+    const counts = db.prepare(`
+        SELECT
+            (SELECT COUNT(*) FROM user_account u
+             WHERE u.role = 'INTERN' AND NOT EXISTS (
+                 SELECT 1 FROM internship i WHERE i.intern_id = u.id
+             )) AS awaitingActivation,
+            (SELECT COUNT(*) FROM attendance_correction_request WHERE status = 'PENDING') AS pendingCorrections
+    `).get()
+    res.send(counts)
+})
+
 // PUT selects the current project; ending closes the record instead of deleting it.
 internshipsRouter.put("/:internId/project-assignment", requireSupervisor, (req, res) => {
     const projectId = typeof req.body?.projectId === "string" ? req.body.projectId.trim() : ""

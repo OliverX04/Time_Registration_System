@@ -140,6 +140,7 @@ export function restoreBackup(id) {
                 throw new Error("The snapshot failed validation.")
             }
             restored.prepare("INSERT OR REPLACE INTO session_revision (singleton, value) VALUES (1, ?)").run(randomUUID())
+            restored.prepare("DELETE FROM supervisor_invitation WHERE used_at IS NULL").run()
         } finally {
             restored.close()
         }

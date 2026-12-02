@@ -1,5 +1,8 @@
 import express from "express"
 import cors from "cors"
+import { existsSync } from "node:fs"
+import { dirname } from "node:path"
+import { fileURLToPath } from "node:url"
 import { signupRouter } from "./routes/signup.js"
 import { loginRouter } from "./routes/login.js"
 import { accountRouter } from "./routes/account.js"
@@ -26,6 +29,19 @@ app.use("/task-time", taskTimeRouter)
 app.use("/statistics", statisticsRouter)
 app.use("/supervisors", supervisorsRouter)
 app.use("/database-backups", databaseBackupsRouter)
+
+const webIndex = fileURLToPath(new URL("../../Frontend/dist/index.html", import.meta.url))
+
+if (existsSync(webIndex)) {
+    app.use(express.static(dirname(webIndex), { index: false }))
+    const pages = ["/", "/login", "/register", "/accept-invitation", "/change-password", "/intern-dashboard{/*page}", "/supervisor-dashboard{/*page}"]
+    app.get(pages, (req, res, next) => {
+        if (!req.accepts("html")) return next()
+        res.sendFile(webIndex)
+    })
+}
+
+app.use((req, res) => res.status(404).json({ error: "Not found." }))
 
 app.use((err, req, res, next) => {
     if (err.type === "entity.parse.failed") {

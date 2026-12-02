@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { Link, useSearchParams } from "react-router-dom"
 import { archiveProject, createProject, getProjects, getProjectTasks, updateProject } from "../services/projectService.js"
 import "../styles/projects.css"
 
@@ -14,9 +15,16 @@ function ProjectManagementPanel() {
     const [name, setName] = useState("")
     const [description, setDescription] = useState("")
     const [fieldErrors, setFieldErrors] = useState({})
-    const [archiveCandidate, setArchiveCandidate] = useState(null)
+    const [filters, setFilters] = useSearchParams()
+    const archiveId = filters.get("archive")
+    const archiveCandidate = projects.find((project) => project.id === archiveId && !project.archivedAt)
+    const archiveHeading = useRef(null)
     const [viewedProject, setViewedProject] = useState(null)
     const [tasks, setTasks] = useState([])
+
+    useEffect(() => {
+        if (archiveCandidate) archiveHeading.current?.focus()
+    }, [archiveCandidate])
 
     useEffect(() => {
         let cancelled = false
@@ -51,7 +59,7 @@ function ProjectManagementPanel() {
         setFieldErrors({})
         setError("")
         setSuccess("")
-        setArchiveCandidate(null)
+        if (archiveId) setFilters({})
         setIsFormOpen(true)
     }
 
@@ -99,7 +107,7 @@ function ProjectManagementPanel() {
         try {
             const project = await archiveProject(archiveCandidate.id)
             replaceProject(project)
-            setArchiveCandidate(null)
+            setFilters({}, { replace: true })
             closeForm()
             setViewedProject(null)
             setSuccess("Project archived. Its history is kept.")
@@ -132,7 +140,10 @@ function ProjectManagementPanel() {
             <div className="project-toolbar">
                 <label className="project-filter">
                     <input type="checkbox" checked={includeArchived} disabled={isBusy}
-                        onChange={(event) => setIncludeArchived(event.target.checked)} />
+                        onChange={(event) => {
+                            setIncludeArchived(event.target.checked)
+                            setViewedProject(null)
+                        }} />
                     Show archived projects
                 </label>
                 <button className="project-action project-action-primary" disabled={isBusy || isLoading} onClick={() => openForm()}>New Project</button>
@@ -150,14 +161,18 @@ function ProjectManagementPanel() {
                                 {project.description && <p>{project.description}</p>}
                             </div>
                             <div className="project-actions">
-                                <button className="project-action" disabled={isBusy} onClick={() => handleViewTasks(project)}>View Tasks</button>
+                                {project.archivedAt ? (
+                                    <button className="project-action" disabled={isBusy} onClick={() => handleViewTasks(project)}>View archived tasks</button>
+                                ) : (
+                                    <Link className="project-action" to={`/supervisor-dashboard/tasks?project=${encodeURIComponent(project.id)}`}>View tasks</Link>
+                                )}
                                 {!project.archivedAt && <>
                                     <button className="project-action" disabled={isBusy} onClick={() => openForm(project)}>Edit</button>
                                     <button className="project-action" disabled={isBusy} onClick={() => {
                                         closeForm()
                                         setError("")
                                         setSuccess("")
-                                        setArchiveCandidate(project)
+                                        setFilters({ archive: project.id })
                                     }}>Archive</button>
                                 </>}
                             </div>
@@ -194,13 +209,14 @@ function ProjectManagementPanel() {
             )}
             {archiveCandidate && (
                 <section className="task-panel project-confirmation" aria-labelledby="archive-heading">
-                    <h3 id="archive-heading">Archive "{archiveCandidate.name}"?</h3>
+                    <h3 id="archive-heading" ref={archiveHeading} tabIndex={-1}>Archive “{archiveCandidate.name}”?</h3>
                     <p>The project will leave the active list. Its tasks and recorded time will be kept.</p>
                     {archiveCandidate.activeAssignmentCount > 0 ? (
                         <p className="error-message" role="alert">This project has active Intern assignments. End those assignments before archiving.</p>
                     ) : <p>New tasks cannot be created in an archived project.</p>}
                     <div className="project-actions">
-                        <button className="project-action" disabled={isBusy} onClick={() => setArchiveCandidate(null)}>Cancel Archive</button>
+                        <Link className="project-action" to={`/supervisor-dashboard/interns?project=${encodeURIComponent(archiveCandidate.id)}&from=archive`}>View assigned Interns</Link>
+                        <button className="project-action" disabled={isBusy} onClick={() => setFilters({})}>Cancel Archive</button>
                         <button className="project-action project-action-primary" disabled={isBusy || isLoading || archiveCandidate.activeAssignmentCount > 0} onClick={handleArchive}>
                             {isBusy ? "Archiving..." : "Confirm Archive"}
                         </button>
@@ -209,7 +225,7 @@ function ProjectManagementPanel() {
             )}
             {viewedProject && (
                 <section className="task-panel project-history" aria-labelledby="projectTasks-heading">
-                    <h3 id="projectTasks-heading">Tasks: {viewedProject.name}</h3>
+                    <h3 id="projectTasks-heading">Archived tasks in {viewedProject.name}</h3>
                     {tasks.length === 0 ? <p className="task-empty">No tasks for this project yet.</p> : (
                         <ul>{tasks.map((task) => <li key={task.id}><strong>{task.title}</strong>{task.description && <p>{task.description}</p>}</li>)}</ul>
                     )}

@@ -259,9 +259,9 @@ test("an Intern can join and leave a task only in their active project", async (
     assert.equal((await request("POST", `/task-time/assignments/${joined.body.assignment.id}/end`, {})).status, 404)
 })
 
-test("an Intern can register manual task time", async () => {
-    const startedAt = hoursFromNow(-6)
-    const endedAt = hoursFromNow(-5)
+test("an Intern can backfill task time from midnight on the first Copenhagen internship day", async () => {
+    const startedAt = "2026-09-30T22:00:00.000Z"
+    const endedAt = "2026-09-30T23:00:00.000Z"
     const result = await request("POST", "/task-time/entries", {
         taskAssignmentId: " assignment-a ",
         startedAt,
@@ -285,7 +285,8 @@ test("invalid task time fields do not create entries", async () => {
         [{ taskAssignmentId: "assignment-a", startedAt: "invalid", endedAt: hoursFromNow(-1) }, "startedAt"],
         [{ taskAssignmentId: "assignment-a", startedAt: hoursFromNow(-1), endedAt: "invalid" }, "endedAt"],
         [{ taskAssignmentId: "assignment-a", startedAt: hoursFromNow(-1), endedAt: hoursFromNow(-2) }, "endedAt"],
-        [{ taskAssignmentId: "assignment-a", startedAt: hoursFromNow(24), endedAt: hoursFromNow(25) }, "endedAt"]
+        [{ taskAssignmentId: "assignment-a", startedAt: hoursFromNow(-1), endedAt: hoursFromNow(1) }, "endedAt"],
+        [{ taskAssignmentId: "assignment-a", startedAt: "2026-09-30T21:59:59.999Z", endedAt: "2026-09-30T22:10:00.000Z" }, "startedAt"]
     ]) {
         const result = await request("POST", "/task-time/entries", body)
         assert.equal(result.status, 400)
@@ -305,6 +306,37 @@ test("an Intern cannot use another or inactive assignment", async () => {
 
         assert.equal(result.status, 404)
     }
+})
+
+test("a Supervisor can repair legacy task time within the original ended internship", async () => {
+    addAccount("former-intern", "INTERN")
+    db.prepare("UPDATE user_account SET is_enabled = 0 WHERE id = 'former-intern'").run()
+    const internshipEnd = "2026-10-09T14:00:00.000Z"
+    db.prepare(`
+        INSERT INTO internship (id, intern_id, started_at, ended_at, outcome)
+        VALUES ('former-internship', 'former-intern', '2026-10-01T08:00:00.000Z', ?, 'COMPLETED')
+    `).run(internshipEnd)
+    addTaskAssignment("former-assignment", "former-internship", "task-a", internshipEnd)
+
+    const expectedStartedAt = "2026-10-10T09:00:00.000Z"
+    const expectedEndedAt = "2026-10-10T10:00:00.000Z"
+    db.prepare("INSERT INTO task_time_entry (id, task_assignment_id, started_at, ended_at) VALUES (?, ?, ?, ?)")
+        .run("legacy-entry", "former-assignment", expectedStartedAt, expectedEndedAt)
+
+    const history = await request("GET", "/task-time/tasks/task-a/history", undefined, supervisorToken)
+    assert.equal(history.body.entries.find((entry) => entry.id === "legacy-entry").endedAt, expectedEndedAt)
+
+    const route = "/task-time/management/entries/legacy-entry"
+    const body = { expectedStartedAt, expectedEndedAt, startedAt: "2026-10-09T13:00:00.000Z", endedAt: internshipEnd }
+    const beforeStart = await request("PUT", route, { ...body, startedAt: "2026-09-30T21:00:00.000Z" }, supervisorToken)
+    assert.equal(beforeStart.status, 400)
+    assert.ok(beforeStart.body.fieldErrors.startedAt)
+    const afterEnd = await request("PUT", route, { ...body, endedAt: "2026-10-09T14:00:00.001Z" }, supervisorToken)
+    assert.equal(afterEnd.status, 400)
+    assert.ok(afterEnd.body.fieldErrors.endedAt)
+    const corrected = await request("PUT", route, body, supervisorToken)
+    assert.equal(corrected.status, 200)
+    assert.equal(corrected.body.entry.endedAt, internshipEnd)
 })
 
 test("task time cannot overlap the Intern's entry on another task", async () => {

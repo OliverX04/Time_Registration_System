@@ -2,6 +2,7 @@ import PresenceSchedule from "./PresenceSchedule.jsx"
 import "../styles/internManagement.css"
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react"
+import { Link, useSearchParams } from "react-router-dom"
 import {
     getInterns,
     activateIntern,
@@ -20,7 +21,11 @@ function InternManagementPanel() {
     const [selectedProjects, setSelectedProjects] = useState({})
     const [message, setMessage] = useState("")
     const [search, setSearch] = useState("")
-    const [statusFilter, setStatusFilter] = useState("all")
+    const [filters, setFilters] = useSearchParams()
+    const requestedStatus = filters.get("status")
+    const statusFilter = ["awaiting", "active", "former"].includes(requestedStatus) ? requestedStatus : "all"
+    const projectFilter = filters.get("project") || ""
+    const [loading, setLoading] = useState(true)
     const [page, setPage] = useState(1)
     const [deactivationCandidate, setDeactivationCandidate] = useState(null)
     const [deactivationOutcome, setDeactivationOutcome] = useState("COMPLETED")
@@ -39,11 +44,22 @@ function InternManagementPanel() {
                 intern.email,
                 intern.currentProjectName
             ].filter(Boolean).join(" ").toLocaleLowerCase()
-            return matchesStatus && (!normalizedSearch || searchableText.includes(normalizedSearch))
+            return matchesStatus && (!projectFilter || intern.currentProjectId === projectFilter)
+                && (!normalizedSearch || searchableText.includes(normalizedSearch))
         })
-    }, [interns, search, statusFilter])
+    }, [interns, search, statusFilter, projectFilter])
+
+    function changeFilter(key, value) {
+        const next = new URLSearchParams(filters)
+        if (key === "project") next.delete("from")
+        if (value) next.set(key, value)
+        else next.delete(key)
+        setFilters(next)
+        setPage(1)
+    }
 
     const pageCount = Math.max(1, Math.ceil(filteredInterns.length / pageSize))
+    if (page > pageCount) setPage(pageCount)
     const visibleInterns = filteredInterns.slice((page - 1) * pageSize, page * pageSize)
 
     useEffect(() => {
@@ -58,6 +74,8 @@ function InternManagementPanel() {
                 }
             } catch (err) {
                 if (!cancelled) setError(err.message)
+            } finally {
+                if (!cancelled) setLoading(false)
             }
         }
 
@@ -134,7 +152,7 @@ function InternManagementPanel() {
         try {
             await deactivateIntern(deactivationCandidate.id, deactivationOutcome)
             setInterns(await getInterns())
-            setMessage(`${deactivationCandidate.firstName} ${deactivationCandidate.lastName} was deactivated.`)
+            setMessage(`Internship ended for ${deactivationCandidate.firstName} ${deactivationCandidate.lastName}.`)
             setDeactivationCandidate(null)
         } catch (err) {
             setError(err.message)
@@ -146,10 +164,6 @@ function InternManagementPanel() {
     return (
         <section className="intern-management">
             <h2>Manage Interns</h2>
-
-            <p>
-                Search, filter and manage registered students.
-            </p>
 
             <div className="intern-list-controls">
                 <label>
@@ -168,10 +182,7 @@ function InternManagementPanel() {
                     <span>Status</span>
                     <select
                         value={statusFilter}
-                        onChange={(event) => {
-                            setStatusFilter(event.target.value)
-                            setPage(1)
-                        }}
+                        onChange={(event) => changeFilter("status", event.target.value === "all" ? "" : event.target.value)}
                     >
                         <option value="all">All statuses</option>
                         <option value="active">Active</option>
@@ -179,8 +190,23 @@ function InternManagementPanel() {
                         <option value="former">Former interns</option>
                     </select>
                 </label>
-                <p className="intern-result-count">{filteredInterns.length} interns</p>
+                <label>
+                    <span>Current project</span>
+                    <select value={projectFilter} disabled={loading} onChange={(event) => changeFilter("project", event.target.value)}>
+                        <option value="">All projects</option>
+                        {projectFilter && !projects.some((project) => project.id === projectFilter) && (
+                            <option value={projectFilter}>{loading ? "Loading project…" : "Unavailable project"}</option>
+                        )}
+                        {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+                    </select>
+                </label>
+                {!loading && <p className="intern-result-count">{filteredInterns.length} {filteredInterns.length === 1 ? "Intern" : "Interns"}</p>}
             </div>
+            {projectFilter && filters.get("from") === "archive" && (
+                <p>Choose another project or Unassigned, then save. This ends the old task assignments and keeps recorded time.{" "}
+                    <Link to={`/supervisor-dashboard/projects?archive=${encodeURIComponent(projectFilter)}`}>Back to project archiving</Link>
+                </p>
+            )}
 
             {error && (
                 <p className="intern-error-message" role="alert">
@@ -211,9 +237,12 @@ function InternManagementPanel() {
                         onSubmit={confirmDeactivate}
                     >
                         <h3 id="intern-deactivation-title">
-                            Deactivate {deactivationCandidate.firstName} {deactivationCandidate.lastName}?
+                            End the internship for {deactivationCandidate.firstName} {deactivationCandidate.lastName}?
                         </h3>
-                        <p>This ends the current internship and disables the intern account.</p>
+                        {deactivationCandidate.currentProjectName && (
+                            <p>This ends the Intern’s assignment to <strong>{deactivationCandidate.currentProjectName}</strong> and their active task assignments.</p>
+                        )}
+                        <p>The Intern will lose login access. Supervisors can still view their recorded hours.</p>
                         <label htmlFor="intern-deactivation-outcome">Outcome</label>
                         <select
                             id="intern-deactivation-outcome"
@@ -235,19 +264,22 @@ function InternManagementPanel() {
                                 Cancel
                             </button>
                             <button type="submit" className="intern-button deactivate-button" disabled={busy}>
-                                {busy ? "Deactivating…" : "Deactivate intern"}
+                                {busy ? "Ending internship…" : "End internship"}
                             </button>
                         </div>
                     </form>
                 </div>
             )}
 
-            {interns.length === 0 && !error && (
+            {loading && <p role="status">Loading Interns…</p>}
+            {!loading && interns.length === 0 && !error && (
                 <p>No registered interns found.</p>
             )}
 
             {interns.length > 0 && filteredInterns.length === 0 && (
-                <p className="intern-empty-state">No interns match these filters.</p>
+                <p className="intern-empty-state">
+                    {projectFilter && !search && statusFilter === "all" ? "No Interns are currently assigned to this project." : "No Interns match these filters."}
+                </p>
             )}
 
             {filteredInterns.length > 0 && (
@@ -314,7 +346,7 @@ function InternManagementPanel() {
                                                 {Boolean(intern.isEnabled) && <button type="button" className="intern-button activate-button" disabled={busy} onClick={() => setScheduleIntern(intern)}>Schedule</button>}
                                                 {intern.internshipId ? (
                                                     <button type="button" className="intern-button deactivate-button" disabled={busy} onClick={() => handleDeactivate(intern)}>
-                                                        Deactivate
+                                                        End internship
                                                     </button>
                                                 ) : (
                                                     <button type="button" className="intern-button activate-button" disabled={busy} onClick={() => handleActivate(intern)}>
@@ -391,7 +423,7 @@ function todayDate() {
 
 function getInternStatus(intern) {
     if (intern.internshipId) return "active"
-    if (intern.lastOutcome) return "former"
+    if (intern.lastEndedAt) return "former"
     return "awaiting"
 }
 
@@ -403,7 +435,7 @@ function statusClassName(status) {
 
 function statusLabel(status, lastOutcome) {
     if (status === "active") return "Active"
-    if (status === "former") return `Former · ${lastOutcome.toLowerCase()}`
+    if (status === "former") return lastOutcome ? `Former · ${lastOutcome.toLowerCase()}` : "Former"
     return "Awaiting activation"
 }
 

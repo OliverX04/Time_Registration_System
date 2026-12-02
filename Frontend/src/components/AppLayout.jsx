@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react"
 import { NavLink, useLocation, useNavigate } from "react-router-dom"
-import { attendanceQueueChanged, getAttendanceCorrectionRequests, getAttendanceHistory } from "../services/attendanceService.js"
+import { attendanceQueueChanged, getAttendanceDecisionSummaries } from "../services/attendanceService.js"
 import { attendanceDecisionsSeen, unseenAttendanceDecisions } from "../services/attendanceDecisions.js"
+import { getSupervisorSummary } from "../services/internshipService.js"
 import {
     getCurrentUser,
     logoutUser
@@ -16,7 +17,9 @@ function AppLayout({ children }) {
     const [decisionCount, setDecisionCount] = useState(0)
     const isSupervisor = user?.role === "SUPERVISOR"
     const supervisorId = isSupervisor ? user.id : null
-    const [pendingCount, setPendingCount] = useState(0)
+    const [summary, setSummary] = useState({ counts: null, error: "" })
+    const [summaryVersion, setSummaryVersion] = useState(0)
+    const pendingCount = summary.counts?.pendingCorrections
     const homePath = isSupervisor
         ? "/supervisor-dashboard"
         : "/intern-dashboard"
@@ -34,7 +37,7 @@ function AppLayout({ children }) {
         async function loadDecisions() {
             const load = ++latestLoad
             try {
-                const result = await getAttendanceHistory()
+                const result = await getAttendanceDecisionSummaries()
                 if (!active || load !== latestLoad) return
                 requests = result.requests
                 updateCount()
@@ -60,25 +63,26 @@ function AppLayout({ children }) {
         let active = true
         let latestLoad = 0
 
-        async function loadPendingCount() {
+        async function loadSummary() {
             const load = ++latestLoad
+            setSummary({ counts: null, error: "" })
             try {
-                const { requests } = await getAttendanceCorrectionRequests()
-                if (active && load === latestLoad) setPendingCount(requests.length)
+                const counts = await getSupervisorSummary()
+                if (active && load === latestLoad) setSummary({ counts, error: "" })
             } catch {
-                // The attendance queue shows loading errors.
+                if (active && load === latestLoad) setSummary({ counts: null, error: "Could not load the dashboard counts." })
             }
         }
 
-        loadPendingCount()
-        window.addEventListener("focus", loadPendingCount)
-        window.addEventListener(attendanceQueueChanged, loadPendingCount)
+        loadSummary()
+        window.addEventListener("focus", loadSummary)
+        window.addEventListener(attendanceQueueChanged, loadSummary)
         return () => {
             active = false
-            window.removeEventListener("focus", loadPendingCount)
-            window.removeEventListener(attendanceQueueChanged, loadPendingCount)
+            window.removeEventListener("focus", loadSummary)
+            window.removeEventListener(attendanceQueueChanged, loadSummary)
         }
-    }, [supervisorId, pathname])
+    }, [supervisorId, pathname, summaryVersion])
 
     function handleLogout() {
         logoutUser()
@@ -87,6 +91,7 @@ function AppLayout({ children }) {
 
     return (
         <div className="app-layout">
+            <a className="skip-link" href="#main-content">Skip to content</a>
             <aside className="sidebar">
                 <nav className="sidebar-navigation" aria-label="Main navigation">
                     <NavLink className="sidebar-link" to={homePath} end>
@@ -144,7 +149,7 @@ function AppLayout({ children }) {
                             className="sidebar-link"
                             to={`${homePath}/register-supervisor`}
                         >
-                            Register Supervisor
+                            Invite Supervisor
                         </NavLink>
                     )}
 
@@ -168,8 +173,10 @@ function AppLayout({ children }) {
                 </nav>
             </aside>
 
-            <main className="app-content">
-                {children}
+            <main className="app-content" id="main-content" tabIndex={-1}>
+                {typeof children === "function"
+                    ? children(summary, () => setSummaryVersion((version) => version + 1))
+                    : children}
             </main>
         </div>
     )

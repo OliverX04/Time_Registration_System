@@ -34,16 +34,21 @@ function validatePassword(password, fieldErrors) {
     return password
 }
 
-export function validateRegistration(input) {
+export function validateAccountDetails(input) {
     const body = input && typeof input === "object" && !Array.isArray(input) ? input : {}
     const fieldErrors = {}
     const values = {
         firstName: validateName(body.firstName, "firstName", "First name", fieldErrors),
         lastName: validateName(body.lastName, "lastName", "Last name", fieldErrors),
-        email: validateEmail(body.email, fieldErrors),
-        password: validatePassword(body.password, fieldErrors)
+        email: validateEmail(body.email, fieldErrors)
     }
 
+    return { values, fieldErrors }
+}
+
+export function validateRegistration(input) {
+    const { values, fieldErrors } = validateAccountDetails(input)
+    values.password = validatePassword(input?.password, fieldErrors)
     return { values, fieldErrors }
 }
 

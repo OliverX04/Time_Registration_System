@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { Link, useSearchParams } from "react-router-dom"
 import TaskTimeCorrectionForm from "./TaskTimeCorrectionForm.jsx"
 import { getInterns } from "../services/internshipService.js"
 import {
@@ -20,14 +21,16 @@ import {
 } from "../services/taskTimeService.js"
 import "../styles/taskTime.css"
 
-function TaskDefinitionPanel({ userRole, userId }) {
+function TaskDefinitionPanel({ user }) {
+    const userRole = user?.role
     const isSupervisor = userRole === "SUPERVISOR"
+    const [filters, setFilters] = useSearchParams()
+    const requestedProject = filters.get("project")
     const [projects, setProjects] = useState([])
-    const [selectedProjectId, setSelectedProjectId] = useState("")
     const [tasks, setTasks] = useState([])
+    const [loadingTasks, setLoadingTasks] = useState(false)
     const [interns, setInterns] = useState([])
     const [assignments, setAssignments] = useState([])
-    const [showOnlyAssigned, setShowOnlyAssigned] = useState(false)
     const [expandedTaskId, setExpandedTaskId] = useState("")
     const [historyTaskId, setHistoryTaskId] = useState("")
     const [taskHistory, setTaskHistory] = useState(null)
@@ -47,11 +50,11 @@ function TaskDefinitionPanel({ userRole, userId }) {
     const [busyAction, setBusyAction] = useState("")
     const [error, setError] = useState("")
     const [success, setSuccess] = useState("")
-    const selectedProject = projects.find((project) => project.id === selectedProjectId)
-    const isAssignmentFilterActive = userRole === "INTERN" && showOnlyAssigned
-    const visibleTasks = isAssignmentFilterActive
-        ? tasks.filter((task) => assignments.some((assignment) => assignment.taskId === task.id))
-        : tasks
+    const selectedProject = requestedProject ? projects.find((project) => project.id === requestedProject) : projects[0]
+    const selectedProjectId = selectedProject?.id || ""
+    const isAssignmentFilterActive = userRole === "INTERN" && filters.get("assigned") === "1"
+    const visibleTasks = tasks.filter((task) => task.projectId === selectedProjectId
+        && (!isAssignmentFilterActive || assignments.some((assignment) => assignment.taskId === task.id)))
     const activeInterns = useMemo(
         () => interns.filter((intern) => intern.isEnabled && intern.internshipId),
         [interns]
@@ -74,7 +77,6 @@ function TaskDefinitionPanel({ userRole, userId }) {
                 setProjects(loadedProjects)
                 setInterns(loadedInterns)
                 setAssignments(loadedAssignments)
-                setSelectedProjectId(loadedProjects[0]?.id || "")
                 setNoteDrafts(Object.fromEntries(
                     loadedAssignments.map((assignment) => [assignment.taskId, assignment.internNote || ""])
                 ))
@@ -101,13 +103,19 @@ function TaskDefinitionPanel({ userRole, userId }) {
             setIsHistoryLoading(false)
             setHistoryError("")
             setEditingTaskId("")
+            setShowCreateForm(false)
+            setCreateTitle("")
+            setCreateDescription("")
             if (!selectedProjectId) return
 
             try {
+                setLoadingTasks(true)
                 const loadedTasks = await getProjectTasks(selectedProjectId)
                 if (!cancelled) setTasks(loadedTasks)
             } catch (err) {
                 if (!cancelled) setError(err.message)
+            } finally {
+                if (!cancelled) setLoadingTasks(false)
             }
         }
 
@@ -170,7 +178,12 @@ function TaskDefinitionPanel({ userRole, userId }) {
 
         try {
             const task = await createProjectTask(selectedProjectId, createTitle, createDescription)
-            setTasks((current) => [...current, { ...task, createdByRole: userRole }].sort(compareTasks))
+            setTasks((current) => [...current, {
+                ...task,
+                createdByFirstName: user.firstName,
+                createdByLastName: user.lastName,
+                createdByRole: userRole
+            }].sort(compareTasks))
             setCreateTitle("")
             setCreateDescription("")
             setShowCreateForm(false)
@@ -268,6 +281,7 @@ function TaskDefinitionPanel({ userRole, userId }) {
         try {
             await leaveTask(assignment.id)
             await refreshAssignments()
+            setExpandedTaskId("")
             setSuccess("You left the task.")
         } catch (err) {
             setError(err.message)
@@ -310,7 +324,7 @@ function TaskDefinitionPanel({ userRole, userId }) {
             await createTaskTimeEntry(assignment.id, new Date(start).toISOString(), new Date(end).toISOString())
             setSuccess("Task time saved.")
         } catch (err) {
-            setError(err.message)
+            setError(Object.values(err.fieldErrors ?? {}).join(" ") || err.message)
         } finally {
             setBusyAction("")
         }
@@ -322,10 +336,7 @@ function TaskDefinitionPanel({ userRole, userId }) {
         <section className="task-workspace">
             <div className="task-toolbar">
                 <div>
-                    <h2>{selectedProject?.name || "Tasks"}</h2>
-                    <p className="task-helper">
-                        {isSupervisor ? "Choose a project, then manage its tasks and assignments." : "Tasks in your active project."}
-                    </p>
+                    {selectedProject && <h2>{selectedProject.name}</h2>}
                 </div>
 
                 {isSupervisor && projects.length > 0 && (
@@ -336,10 +347,11 @@ function TaskDefinitionPanel({ userRole, userId }) {
                             value={selectedProjectId}
                             disabled={Boolean(busyAction)}
                             onChange={(event) => {
-                                setSelectedProjectId(event.target.value)
+                                setFilters({ project: event.target.value })
                                 clearMessages()
                             }}
                         >
+                            {!selectedProject && <option value="">Choose an active project</option>}
                             {projects.map((project) => (
                                 <option key={project.id} value={project.id}>{project.name}</option>
                             ))}
@@ -348,8 +360,13 @@ function TaskDefinitionPanel({ userRole, userId }) {
                 )}
                 {userRole === "INTERN" && selectedProject && (
                     <label className="task-assignment-filter">
-                        <input type="checkbox" checked={showOnlyAssigned}
-                            onChange={(event) => setShowOnlyAssigned(event.target.checked)} />
+                        <input type="checkbox" checked={isAssignmentFilterActive}
+                            onChange={(event) => {
+                                const next = new URLSearchParams(filters)
+                                if (event.target.checked) next.set("assigned", "1")
+                                else next.delete("assigned")
+                                setFilters(next)
+                            }} />
                         My assigned tasks
                     </label>
                 )}
@@ -360,7 +377,13 @@ function TaskDefinitionPanel({ userRole, userId }) {
 
             {!selectedProject ? (
                 <p className="task-empty">
-                    {isSupervisor ? "Create an active project first." : "You do not have an active project yet. Ask a Supervisor to assign one."}
+                    {requestedProject ? (
+                        <>This project is unavailable. <Link to={isSupervisor ? "/supervisor-dashboard/projects" : "/intern-dashboard/tasks"}>
+                            {isSupervisor ? "View projects" : "View my tasks"}
+                        </Link></>
+                    ) : isSupervisor ? (
+                        <>No active projects yet. <Link to="/supervisor-dashboard/projects">Create a project</Link></>
+                    ) : "You do not have an active project yet. Ask a Supervisor to assign one."}
                 </p>
             ) : (
                 <>
@@ -388,7 +411,7 @@ function TaskDefinitionPanel({ userRole, userId }) {
                         </form>
                     )}
 
-                    {visibleTasks.length === 0 ? (
+                    {loadingTasks ? <p className="task-helper" role="status">Loading tasks…</p> : visibleTasks.length === 0 ? (
                         <p className="task-empty task-list-empty">
                             {isAssignmentFilterActive ? "You have no assigned tasks in this project." : "No tasks in this project yet."}
                         </p>
@@ -398,6 +421,7 @@ function TaskDefinitionPanel({ userRole, userId }) {
                                 const taskAssignments = assignments.filter((assignment) => assignment.taskId === task.id)
                                 const ownAssignment = isSupervisor ? null : taskAssignments[0]
                                 const canEdit = isSupervisor || task.createdByRole === "INTERN"
+                                const creatorName = [task.createdByFirstName, task.createdByLastName].filter(Boolean).join(" ")
 
                                 return (
                                     <li className="task-workspace-row" key={task.id}>
@@ -421,10 +445,10 @@ function TaskDefinitionPanel({ userRole, userId }) {
                                                 <div className="task-row-summary">
                                                     <div className="task-row-heading">
                                                         <strong>{task.title}</strong>
-                                                        {task.createdByRole && <span className="task-role-badge">{formatRole(task.createdByRole)}</span>}
                                                         {!isSupervisor && ownAssignment && <span className="task-assigned-badge">Assigned</span>}
                                                     </div>
                                                     {task.description && <p>{task.description}</p>}
+                                                    {task.createdByRole && <small>Created by {creatorName ? `${creatorName} (${formatRole(task.createdByRole)})` : formatRole(task.createdByRole)}</small>}
                                                     {isSupervisor && <small>{taskAssignments.length} active assignment{taskAssignments.length === 1 ? "" : "s"}</small>}
                                                     {!isSupervisor && ownAssignment?.internNote && <small className="task-note-preview">Your note: {ownAssignment.internNote}</small>}
                                                 </div>
@@ -440,9 +464,13 @@ function TaskDefinitionPanel({ userRole, userId }) {
                                                     >
                                                         {historyTaskId === task.id ? "Close history" : "History"}
                                                     </button>
-                                                    <button
+                                                    {!isSupervisor && !ownAssignment ? (
+                                                        <button className="project-action project-action-primary" type="button" disabled={Boolean(busyAction)}
+                                                            onClick={() => handleJoinTask(task)}>Join task</button>
+                                                    ) : <button
                                                         className="project-action project-action-primary"
                                                         type="button"
+                                                        aria-expanded={expandedTaskId === task.id}
                                                         onClick={() => {
                                                             clearMessages()
                                                             setEditingTaskId("")
@@ -454,14 +482,14 @@ function TaskDefinitionPanel({ userRole, userId }) {
                                                         {expandedTaskId === task.id
                                                             ? "Close"
                                                             : isSupervisor
-                                                                ? "Manage"
-                                                                : "Join task / Record time"}
-                                                    </button>
+                                                                ? "Manage participants"
+                                                                : "Record time"}
+                                                    </button>}
                                                 </div>
                                             </>
                                         )}
 
-                                        {expandedTaskId === task.id && editingTaskId !== task.id && (
+                                        {expandedTaskId === task.id && editingTaskId !== task.id && (isSupervisor || ownAssignment) && (
                                             <div className="task-manage-panel">
                                                 {isSupervisor ? (
                                                     <SupervisorTaskManager
@@ -482,7 +510,6 @@ function TaskDefinitionPanel({ userRole, userId }) {
                                                         endedAt={endedAt}
                                                         setStartedAt={setStartedAt}
                                                         setEndedAt={setEndedAt}
-                                                        onJoin={handleJoinTask}
                                                         onLeave={handleLeaveTask}
                                                         onSaveNote={handleSaveNote}
                                                         onRegisterTime={handleRegisterTime}
@@ -497,7 +524,7 @@ function TaskDefinitionPanel({ userRole, userId }) {
                                                 isLoading={isHistoryLoading}
                                                 error={historyError}
                                                 isSupervisor={isSupervisor}
-                                                internId={userRole === "INTERN" ? userId : null}
+                                                internId={userRole === "INTERN" ? user?.id : null}
                                                 onCorrected={() => handleToggleTaskHistory(task, true)}
                                             />
                                         )}
@@ -715,22 +742,10 @@ function InternTaskManager({
     endedAt,
     setStartedAt,
     setEndedAt,
-    onJoin,
     onLeave,
     onSaveNote,
     onRegisterTime
 }) {
-    if (!assignment) {
-        return (
-            <div>
-                <p className="task-helper">Join this task to add your note and register time.</p>
-                <button className="project-action project-action-primary" type="button" disabled={Boolean(busyAction)} onClick={() => onJoin(task)}>
-                    Add me to task
-                </button>
-            </div>
-        )
-    }
-
     return (
         <div className="task-intern-manager">
             <div className="task-note-editor">

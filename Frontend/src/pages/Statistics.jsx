@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import AppLayout from "../components/AppLayout.jsx"
 import { getCurrentUser } from "../services/authService.js"
 import { getInterns } from "../services/internshipService.js"
@@ -19,51 +19,55 @@ function Statistics() {
     const [statistics, setStatistics] = useState(null)
     const [isLoading, setIsLoading] = useState(true)
     const [error, setError] = useState("")
+    const [filterError, setFilterError] = useState("")
+    const [filterAttempt, setFilterAttempt] = useState(0)
+    const [appliedFilters, setAppliedFilters] = useState(emptyFilters)
     const filtersPending = Boolean(statistics) && Object.keys(emptyFilters).some((key) =>
         (filters[key] || "") !== (statistics.filters[key] || "")
     )
     const hasAppliedDateRange = Boolean(statistics?.filters.startDate || statistics?.filters.endDate)
 
-    const loadStatistics = useCallback(async (selectedFilters) => {
+    function loadStatistics(selectedFilters) {
         setIsLoading(true)
         setError("")
-        try {
-            const result = await getStatistics(selectedFilters, isSupervisor)
-            setStatistics(result)
-        } catch (loadError) {
-            setError(loadError.message)
-            setStatistics(null)
-        } finally {
-            setIsLoading(false)
-        }
-    }, [isSupervisor])
+        setAppliedFilters({ ...selectedFilters })
+    }
 
     useEffect(() => {
         let cancelled = false
-
-        async function loadInitialData() {
-            if (isSupervisor) {
-                try {
-                    const [internList, projectList] = await Promise.all([getInterns(), getProjects(true)])
-                    if (!cancelled) {
-                        setInterns(internList)
-                        setProjects(projectList)
-                    }
-                } catch (loadError) {
-                    if (!cancelled) setError(loadError.message)
-                }
-            }
-            if (!cancelled) await loadStatistics(emptyFilters)
-        }
-
-        loadInitialData()
+        getStatistics(appliedFilters, isSupervisor).then((result) => {
+            if (!cancelled) setStatistics(result)
+        }).catch((loadError) => {
+            if (cancelled) return
+            setError(loadError.message)
+            setStatistics(null)
+        }).finally(() => {
+            if (!cancelled) setIsLoading(false)
+        })
         return () => { cancelled = true }
-    }, [isSupervisor, loadStatistics])
+    }, [appliedFilters, isSupervisor])
+
+    useEffect(() => {
+        if (!isSupervisor) return
+        let cancelled = false
+        Promise.all([getInterns(), getProjects(true)]).then(([internList, projectList]) => {
+            if (cancelled) return
+            setInterns(internList)
+            setProjects(projectList)
+            setFilterError("")
+        }).catch((loadError) => {
+            if (!cancelled) setFilterError(loadError.message)
+        })
+        return () => { cancelled = true }
+    }, [isSupervisor, filterAttempt])
 
     function updateFilter(event) {
         const { name, value } = event.target
-        setFilters((current) => ({ ...current, [name]: value }))
-        if (name === "projectId") setFilters((current) => ({ ...current, taskId: "" }))
+        setFilters((current) => ({
+            ...current,
+            taskId: name === "projectId" ? "" : current.taskId,
+            [name]: value
+        }))
     }
 
     function applyFilters(event) {
@@ -142,6 +146,10 @@ function Statistics() {
                 )}
 
                 {error && <p className="statistics-error" role="alert">{error}</p>}
+                {filterError && <p className="statistics-error" role="alert">
+                    Could not load the Intern and project filters.{" "}
+                    <button type="button" onClick={() => setFilterAttempt((attempt) => attempt + 1)}>Retry filters</button>
+                </p>}
                 {isLoading && <p className="statistics-empty">Loading statistics...</p>}
 
                 {!isLoading && statistics && (
@@ -302,7 +310,7 @@ function formatWeekLabel(weekStarting) {
     thursday.setUTCDate(thursday.getUTCDate() + 4 - (thursday.getUTCDay() || 7))
     const yearStart = new Date(Date.UTC(thursday.getUTCFullYear(), 0, 1))
     const weekNumber = Math.ceil((((thursday - yearStart) / 86400000) + 1) / 7)
-    return `Week ${weekNumber}`
+    return `Week ${weekNumber}, ${thursday.getUTCFullYear()}`
 }
 
 function Breakdown({ title, rows, labelKey, onSelect }) {

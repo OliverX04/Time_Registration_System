@@ -1,8 +1,7 @@
 import express from "express"
 import db from "../database/db.js"
 import { requireAuth } from "../security/requireAuth.js"
-
-const MAX_FUTURE_END_MS = 24 * 60 * 60 * 1000
+import { copenhagenDate } from "../validation/internshipDates.js"
 
 export const taskTimeRouter = express.Router()
 
@@ -118,9 +117,8 @@ taskTimeRouter.post("/entries", requireIntern, (req, res) => {
             return { status: 404, body: { error: "Active task assignment not found." } }
         }
 
-        if (findOverlappingEntry(req.user.id, values.startedAt, values.endedAt)) {
-            return { status: 409, body: { error: "Task time cannot overlap another entry." } }
-        }
+        const conflict = checkEntryInterval(assignment, values)
+        if (conflict) return conflict
 
         const insert = db.prepare(`
             INSERT INTO task_time_entry (task_assignment_id, started_at, ended_at)
@@ -155,7 +153,8 @@ function updateTaskTimeEntry(req, res) {
     const result = db.transaction(() => {
         const entry = db.prepare(`
             SELECT e.id, e.started_at AS startedAt, e.ended_at AS endedAt,
-                i.intern_id AS internId, t.project_id AS projectId
+                i.intern_id AS internId, t.project_id AS projectId,
+                i.started_at AS internshipStartedAt, i.ended_at AS internshipEndedAt
             FROM task_time_entry e
             JOIN task_assignment a ON a.id = e.task_assignment_id
             JOIN internship i ON i.id = a.internship_id
@@ -170,9 +169,8 @@ function updateTaskTimeEntry(req, res) {
         if (entry.startedAt !== req.body.expectedStartedAt || entry.endedAt !== req.body.expectedEndedAt) {
             return { status: 409, body: { error: "This time entry changed. Reopen task history before editing." } }
         }
-        if (findOverlappingEntry(entry.internId, values.startedAt, values.endedAt, entry.id)) {
-            return { status: 409, body: { error: "Task time cannot overlap another entry." } }
-        }
+        const conflict = checkEntryInterval(entry, values, entry.id)
+        if (conflict) return conflict
 
         db.prepare("UPDATE task_time_entry SET started_at = ?, ended_at = ? WHERE id = ?")
             .run(values.startedAt, values.endedAt, entry.id)
@@ -431,8 +429,8 @@ function validateEntry(body, requireAssignment = true) {
     if (Number.isFinite(startedTime) && Number.isFinite(endedTime)) {
         if (endedTime <= startedTime) {
             fieldErrors.endedAt = "End time must be after start time."
-        } else if (endedTime > Date.now() + MAX_FUTURE_END_MS) {
-            fieldErrors.endedAt = "End time cannot be more than 24 hours in the future."
+        } else if (endedTime > Date.now()) {
+            fieldErrors.endedAt = "End time cannot be in the future."
         }
     }
 
@@ -489,7 +487,8 @@ function findActiveAssignmentDetails(assignmentId, userId) {
 
 function findActiveAssignment(assignmentId, userId) {
     return db.prepare(`
-        SELECT task_assignment.id
+        SELECT task_assignment.id, internship.intern_id AS internId,
+            internship.started_at AS internshipStartedAt, internship.ended_at AS internshipEndedAt
         FROM task_assignment
         JOIN internship ON internship.id = task_assignment.internship_id
         JOIN task ON task.id = task_assignment.task_id
@@ -507,6 +506,23 @@ function findActiveAssignment(assignmentId, userId) {
                     AND project_assignment.ended_at IS NULL
             )
     `).get(assignmentId, userId)
+}
+
+function checkEntryInterval(context, values, excludedEntryId = "") {
+    const fieldErrors = {}
+    if (copenhagenDate(values.startedAt) < copenhagenDate(context.internshipStartedAt)) {
+        fieldErrors.startedAt = "Start time cannot be before the internship start date."
+    }
+    if (context.internshipEndedAt && Date.parse(values.endedAt) > Date.parse(context.internshipEndedAt)) {
+        fieldErrors.endedAt = "End time cannot be after the internship ended."
+    }
+    if (Object.keys(fieldErrors).length) {
+        return { status: 400, body: { error: "Task time must fall within the internship dates.", fieldErrors } }
+    }
+    if (findOverlappingEntry(context.internId, values.startedAt, values.endedAt, excludedEntryId)) {
+        return { status: 409, body: { error: "Task time cannot overlap another entry." } }
+    }
+    return null
 }
 
 function findOverlappingEntry(userId, startedAt, endedAt, excludedEntryId = "") {

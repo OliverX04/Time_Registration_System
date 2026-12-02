@@ -9,6 +9,10 @@ export async function getAttendanceHistory() {
     return attendanceRequest("/attendance/history")
 }
 
+export function getAttendanceDecisionSummaries() {
+    return attendanceRequest("/attendance/reviewed-decisions")
+}
+
 export function submitAttendanceCorrection(values) {
     return attendanceRequest("/attendance/correction-requests", {
         method: "POST",

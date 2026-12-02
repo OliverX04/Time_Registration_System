@@ -40,7 +40,9 @@ export async function loginUser(email, password) {
     const data = await response.json()
 
     if (!response.ok) {
-        throw new Error(data.error || "Login failed")
+        throw new Error(response.status === 401
+            ? "Unable to sign in. Check your email and password. New Intern accounts need Supervisor activation."
+            : data.error || "Unable to sign in.")
     }
 
     const authHeader = response.headers.get("Authorization")

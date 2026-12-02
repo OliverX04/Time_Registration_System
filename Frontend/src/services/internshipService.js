@@ -1,15 +1,15 @@
 import { getToken } from "./authService.js"
 import { API_URL } from "./apiConfig.js"
 
-export async function setProjectAssignment(internId, projectId) {
-    const ending = projectId === null
+export async function updateProjectAssignment(internId, projectId, action) {
+    const ending = action === "end"
     const response = await fetch(`${API_URL}/internships/${encodeURIComponent(internId)}/project-assignment${ending ? "/end" : ""}`, {
         method: ending ? "POST" : "PUT",
         headers: {
             Authorization: `Bearer ${getToken()}`,
             "Content-Type": "application/json"
         },
-        body: ending ? undefined : JSON.stringify({ projectId })
+        body: JSON.stringify({ projectId })
     })
     const data = await response.json()
     if (!response.ok) throw new Error(data.error || "Failed to update project assignment.")

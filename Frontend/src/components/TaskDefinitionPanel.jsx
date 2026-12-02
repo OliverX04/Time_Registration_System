@@ -335,11 +335,8 @@ function TaskDefinitionPanel({ user }) {
     return (
         <section className="task-workspace">
             <div className="task-toolbar">
-                <div>
-                    {selectedProject && <h2>{selectedProject.name}</h2>}
-                </div>
-
-                {isSupervisor && projects.length > 0 && (
+                {projects.length === 1 && selectedProject && <h2>{selectedProject.name}</h2>}
+                {(projects.length > 1 || (projects.length === 1 && !selectedProject)) && (
                     <div className="form-group task-project-select">
                         <label htmlFor="task-project">Project</label>
                         <select
@@ -347,7 +344,9 @@ function TaskDefinitionPanel({ user }) {
                             value={selectedProjectId}
                             disabled={Boolean(busyAction)}
                             onChange={(event) => {
-                                setFilters({ project: event.target.value })
+                                const next = new URLSearchParams(filters)
+                                next.set("project", event.target.value)
+                                setFilters(next)
                                 clearMessages()
                             }}
                         >
@@ -663,7 +662,7 @@ function SupervisorTaskManager({ task, interns, assignments, busyAction, onToggl
     const [selectedInternId, setSelectedInternId] = useState("")
     const assignedInternIds = new Set(assignments.map((assignment) => assignment.internId))
     const eligibleInterns = interns.filter((intern) =>
-        intern.currentProjectId === task.projectId && !assignedInternIds.has(intern.id)
+        intern.currentProjects.some((project) => project.id === task.projectId) && !assignedInternIds.has(intern.id)
     )
     const selectedIntern = eligibleInterns.find((intern) => intern.id === selectedInternId)
 

@@ -78,17 +78,19 @@ Archiving sets `archived_at`. It removes the project from the default active lis
 
 Project-management requests check the user's current account and role in the database, as well as their JWT. An old Supervisor token does not give project-management access after that account is disabled, deleted or demoted.
 
-On **Interns**, choose a project for an active Intern and select **Save**. Choose **Unassigned** and save to end the assignment. Each internship can have one current project. **View tasks** opens an active project's task list. If an assignment blocks archiving, **View assigned Interns** opens the matching list.
+On **Interns**, a Supervisor can add several active projects to the same Intern. Select a project and choose **Add project**. To end one membership, use **End** beside that project and confirm. This closes the Intern's task assignments in that project and preserves their recorded hours. Their other memberships stay active. On Intern Home, each project links to its assigned tasks. Interns with several projects can also switch between them on **Tasks**.
 
 ### Project API
 
 | Request | Purpose |
 | --- | --- |
-| `GET /projects` | List active projects. Interns see only their current project. |
+| `GET /projects` | List active projects. Interns see their current projects. |
 | `GET /projects?includeArchived=true` | Include archived projects; Supervisor only. |
 | `POST /projects` | Create a project; Supervisor only. |
 | `PATCH /projects/:projectId` | Edit name and/or description; Supervisor only. |
 | `POST /projects/:projectId/archive` | Archive a project; Supervisor only. |
+| `PUT /internships/:internId/project-assignment` | Add the project identified by `projectId` in the request body. Repeating the request keeps one active membership. |
+| `POST /internships/:internId/project-assignment/end` | End the membership identified by `projectId` in the request body. |
 | `GET /projects/:projectId/tasks` | Read tasks in an accessible project. Supervisors can also view archived tasks. |
 | `POST /projects/:projectId/tasks` | Create a task in an active project. |
 
@@ -104,7 +106,8 @@ Create/edit bodies contain `name` and `description`. Validation errors return HT
 6. Select **Archive**, then cancel: the project should remain active. Repeat and confirm: it should leave both active lists.
 7. Select **Show archived projects**. **View archived tasks** should show the retained task. Edit and Archive actions should be absent.
 8. Restart the backend. The project and archive state should still be present.
-9. Invite a test Supervisor. Open the link in a separate browser profile, choose a password and sign in. Confirm the same link cannot be used again.
+9. Assign an active Intern to projects A and B. Sign in as the Intern and switch between them. Check that unassigned project C is inaccessible. Record time in A, then end only assignment A as Supervisor. Confirm that B still works and that A's recorded hours appear in statistics.
+10. Invite a test Supervisor. Open the link in a separate browser profile, choose a password and sign in. Confirm the same link cannot be used again.
 
 The automated backend tests also cover archive refusal with active assignments, preservation of recorded history, old-database migration, Intern permission refusal and revoked Supervisor access.
 

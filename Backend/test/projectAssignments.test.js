@@ -90,61 +90,85 @@ function history(internId) {
     return db.prepare("SELECT * FROM project_assignment WHERE internship_id = ? ORDER BY rowid").all(internId)
 }
 
-test("assign, change and end preserve history and restrict Intern project and task access", async () => {
+function endProject(internId, projectId) {
+    return request("POST", `/internships/${internId}/project-assignment/end`, { projectId })
+}
+
+test("an Intern can work in two assigned projects and end one without losing access to the other", async () => {
     const token = activeIntern("lifecycle")
     const first = await createProject("First")
     const second = await createProject("Second")
-    const task = (await request("POST", `/projects/${first.id}/tasks`, { title: "Old task" })).body.task
+    const outside = await createProject("Unassigned")
+    const firstTask = (await request("POST", `/projects/${first.id}/tasks`, { title: "First task" })).body.task
+    const secondTask = (await request("POST", `/projects/${second.id}/tasks`, { title: "Second task" })).body.task
+
     assert.equal((await assign("lifecycle", first.id)).status, 201)
     const original = history("lifecycle")[0]
-    const joined = await request("POST", "/task-time/assignments", { taskId: task.id }, token)
-    assert.equal(joined.status, 201)
-    assert.deepEqual((await request("GET", "/projects", undefined, token)).body.projects.map(p => p.id), [first.id])
-    const listed = (await request("GET", "/internships")).body.interns.find(i => i.id === "lifecycle")
-    assert.equal(listed.currentProjectId, first.id)
-    assert.equal(listed.currentProjectName, first.name)
     assert.equal((await assign("lifecycle", first.id)).status, 200)
-    assert.deepEqual(history("lifecycle"), [original])
-    assert.equal((await assign("lifecycle", second.id)).status, 200)
-    const changed = history("lifecycle")
-    assert.equal(changed.length, 2)
-    assert.deepEqual(changed[0], { ...original, ended_at: changed[1].assigned_at })
-    assert.equal(changed[1].ended_at, null)
-    assert.equal(db.prepare("SELECT ended_at FROM task_assignment WHERE id = ?").get(joined.body.assignment.id).ended_at, changed[0].ended_at)
-    assert.deepEqual((await request("GET", "/projects", undefined, token)).body.projects.map(p => p.id), [second.id])
+    assert.equal((await assign("lifecycle", second.id)).status, 201)
+    assert.deepEqual(history("lifecycle")[0], original)
+    const interns = (await request("GET", "/internships")).body.interns.filter(i => i.id === "lifecycle")
+    assert.equal(interns.length, 1)
+    assert.deepEqual(interns[0].currentProjects, [first, second].map(({ id, name }) => ({ id, name })))
+    assert.equal(interns[0].currentProjectId, null)
+    assert.deepEqual((await request("GET", "/projects", undefined, token)).body.projects.map(p => p.id), [first.id, second.id])
+    assert.equal((await request("GET", `/projects/${outside.id}/tasks`, undefined, token)).status, 404)
+    assert.equal((await request("POST", `/projects/${outside.id}/tasks`, { title: "Denied" }, token)).status, 404)
+    assert.equal((await end("lifecycle")).status, 409)
+
+    const assigned = await request("POST", "/task-time/management/assignments", { internId: "lifecycle", taskId: firstTask.id })
+    const joined = await request("POST", "/task-time/assignments", { taskId: secondTask.id }, token)
+    assert.equal(assigned.status, 201)
+    assert.equal(joined.status, 201)
+    const sameParticipant = await request("POST", "/task-time/management/assignments", {
+        internId: "lifecycle", taskId: secondTask.id
+    })
+    assert.equal(sameParticipant.status, 200)
+    assert.equal(sameParticipant.body.assignment.id, joined.body.assignment.id)
+    const firstEntry = { taskAssignmentId: assigned.body.assignment.id, startedAt: "2026-01-02T09:00:00Z", endedAt: "2026-01-02T10:00:00Z" }
+    const secondEntry = { ...firstEntry, taskAssignmentId: joined.body.assignment.id }
+    assert.equal((await request("POST", "/task-time/entries", firstEntry, token)).status, 201)
+    assert.equal((await request("POST", "/task-time/entries", secondEntry, token)).status, 409)
+
+    assert.equal((await endProject("lifecycle", first.id)).status, 200)
+    assert.equal((await endProject("lifecycle", first.id)).status, 200)
+    const ended = history("lifecycle")
+    assert.ok(ended[0].ended_at)
+    assert.equal(ended[1].ended_at, null)
+    assert.equal(db.prepare("SELECT ended_at FROM task_assignment WHERE id = ?").get(assigned.body.assignment.id).ended_at, ended[0].ended_at)
+    assert.equal((await request("POST", "/task-time/entries", firstEntry, token)).status, 404)
     for (const [method, route, body] of [
         ["GET", `/projects/${first.id}/tasks`],
         ["POST", `/projects/${first.id}/tasks`, { title: "Denied" }],
-        ["PATCH", `/projects/${first.id}/tasks/${task.id}`, { title: "Denied" }],
-        ["GET", `/task-time/tasks/${task.id}/history`]
+        ["PATCH", `/projects/${first.id}/tasks/${firstTask.id}`, { title: "Denied" }],
+        ["GET", `/task-time/tasks/${firstTask.id}/history`]
     ]) assert.equal((await request(method, route, body, token)).status, 404)
+
+    assert.deepEqual((await request("GET", "/projects", undefined, token)).body.projects.map(p => p.id), [second.id])
+    const nextEntry = { ...secondEntry, startedAt: firstEntry.endedAt, endedAt: "2026-01-02T11:00:00Z" }
+    assert.equal((await request("POST", "/task-time/entries", nextEntry, token)).status, 201)
+    const stats = await request("GET", `/statistics?internId=lifecycle&projectId=${first.id}`)
+    assert.equal(stats.body.totals.taskDurationMs, 60 * 60 * 1000)
     assert.equal((await end("lifecycle")).status, 200)
-    const ended = history("lifecycle")
-    assert.ok(ended.every(a => a.ended_at !== null))
     assert.equal((await end("lifecycle")).status, 200)
-    assert.deepEqual(history("lifecycle"), ended)
     assert.deepEqual((await request("GET", "/projects", undefined, token)).body.projects, [])
-    assert.equal((await request("GET", `/projects/${second.id}/tasks`, undefined, token)).status, 404)
+    assert.equal((await assign("lifecycle", first.id)).status, 201)
+    assert.equal(history("lifecycle").length, 3)
+    assert.equal((await request("GET", "/task-time/assignments", undefined, token)).body.assignments.length, 0)
 })
 
-test("multiple Interns can share a project; repeated and concurrent requests keep one active assignment", async () => {
+test("concurrent additions keep one active membership per internship and project", async () => {
     activeIntern("parallel-one")
     activeIntern("parallel-two")
     const first = await createProject("Shared")
     const second = await createProject("Concurrent destination")
-    const repeats = await Promise.all(Array.from({ length: 10 }, () => assign("parallel-one", first.id)))
-    assert.equal(repeats.filter(r => r.status === 201).length, 1)
+    const repeats = await Promise.all(Array.from({ length: 10 }, (_, i) => assign("parallel-one", i % 2 ? first.id : second.id)))
+    assert.equal(repeats.filter(r => r.status === 201).length, 2)
     assert.ok(repeats.every(r => [200, 201].includes(r.status)))
-    assert.equal(history("parallel-one").length, 1)
+    assert.equal(history("parallel-one").filter(a => a.ended_at === null).length, 2)
     assert.equal((await assign("parallel-two", first.id)).status, 201)
     assert.equal((await request("GET", "/projects")).body.projects.find(p => p.id === first.id).activeAssignmentCount, 2)
-    const changes = await Promise.all(Array.from({ length: 10 }, (_, i) => assign("parallel-one", i % 2 ? first.id : second.id)))
-    assert.ok(changes.every(r => r.status === 200))
-    assert.equal(history("parallel-one").filter(a => a.ended_at === null).length, 1)
     assert.throws(() => db.prepare("INSERT INTO project_assignment (internship_id, project_id, assigned_at) VALUES (?, ?, ?)").run("parallel-one", first.id, new Date().toISOString()), /UNIQUE constraint failed/)
-    const mixed = await Promise.all([end("parallel-one"), assign("parallel-one", second.id), end("parallel-one")])
-    assert.ok(mixed.every(r => [200, 201].includes(r.status)))
-    assert.ok(history("parallel-one").filter(a => a.ended_at === null).length <= 1)
 })
 
 test("only currently enabled Supervisors can assign or end assignments", async () => {
@@ -187,7 +211,7 @@ test("invalid Interns, inactive internships, malformed projects and archived pro
     assert.deepEqual(history("validation"), before)
 })
 
-test("failed insertion rolls back ending the previous assignment", async () => {
+test("failed insertion leaves existing project assignments untouched", async () => {
     activeIntern("rollback")
     const first = await createProject("Rollback source")
     const second = await createProject("Rollback target")
@@ -204,7 +228,7 @@ test("failed insertion rolls back ending the previous assignment", async () => {
     }
 })
 
-test("open task timers block changes and ending without modifying records", async () => {
+test("an open task timer blocks only the end of its own project assignment", async () => {
     const token = activeIntern("timer")
     const first = await createProject("Timer source")
     const second = await createProject("Timer target")
@@ -212,10 +236,11 @@ test("open task timers block changes and ending without modifying records", asyn
     const task = (await request("POST", `/projects/${first.id}/tasks`, { title: "Running" })).body.task
     const assignment = (await request("POST", "/task-time/assignments", { taskId: task.id }, token)).body.assignment
     db.prepare("INSERT INTO task_time_entry (task_assignment_id, started_at) VALUES (?, ?)").run(assignment.id, "2026-01-01T00:00:00.000Z")
-    const before = history("timer")
-    assert.equal((await assign("timer", second.id)).status, 409)
-    assert.equal((await end("timer")).status, 409)
-    assert.deepEqual(history("timer"), before)
+    const original = history("timer")[0]
+    assert.equal((await assign("timer", second.id)).status, 201)
+    assert.equal((await endProject("timer", first.id)).status, 409)
+    assert.equal((await endProject("timer", second.id)).status, 200)
+    assert.deepEqual(history("timer")[0], original)
     assert.equal(db.prepare("SELECT ended_at FROM task_assignment WHERE id = ?").get(assignment.id).ended_at, null)
 })
 

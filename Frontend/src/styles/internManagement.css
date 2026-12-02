@@ -331,6 +331,30 @@
     min-height: 34px;
     text-align: center;
 }
+.intern-project-list {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.intern-project-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.intern-project-list button {
+    padding: 5px 10px;
+}
+
+.intern-project-confirm {
+    max-width: 32ch;
+    margin-top: 8px;
+}
+
 .intern-project-controls {
     display: flex;
     align-items: center;

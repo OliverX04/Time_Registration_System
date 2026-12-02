@@ -124,7 +124,7 @@ projectsRouter.post("/:projectId/archive", requireSupervisor, (req, res) => {
         if (project.activeAssignmentCount > 0) {
             return {
                 status: 409,
-                body: { error: "End or move active Intern assignments before archiving this project." }
+                body: { error: "End all active Intern assignments in this project before archiving it." }
             }
         }
 

@@ -7,7 +7,7 @@ import {
     getInterns,
     activateIntern,
     deactivateIntern,
-    setProjectAssignment
+    updateProjectAssignment
 } from "../services/internshipService.js"
 import { getProjects } from "../services/projectService.js"
 
@@ -18,7 +18,6 @@ function InternManagementPanel() {
     const [error, setError] = useState("")
     const [busy, setBusy] = useState(false)
     const [projects, setProjects] = useState([])
-    const [selectedProjects, setSelectedProjects] = useState({})
     const [message, setMessage] = useState("")
     const [search, setSearch] = useState("")
     const [filters, setFilters] = useSearchParams()
@@ -42,9 +41,9 @@ function InternManagementPanel() {
                 intern.firstName,
                 intern.lastName,
                 intern.email,
-                intern.currentProjectName
+                ...intern.currentProjects.map((project) => project.name)
             ].filter(Boolean).join(" ").toLocaleLowerCase()
-            return matchesStatus && (!projectFilter || intern.currentProjectId === projectFilter)
+            return matchesStatus && (!projectFilter || intern.currentProjects.some((project) => project.id === projectFilter))
                 && (!normalizedSearch || searchableText.includes(normalizedSearch))
         })
     }, [interns, search, statusFilter, projectFilter])
@@ -86,23 +85,25 @@ function InternManagementPanel() {
         }
     }, [])
 
-    async function handleProjectAssignment(intern, projectId) {
-        if (busy) return
+    async function handleProjectAssignment(intern, project, action) {
+        if (busy) return false
         setBusy(true)
         setError("")
         setMessage("")
+        let saved = false
         try {
-            await setProjectAssignment(intern.id, projectId)
+            await updateProjectAssignment(intern.id, project.id, action)
+            saved = true
             const [data, availableProjects] = await Promise.all([getInterns(), getProjects()])
             setInterns(data)
             setProjects(availableProjects)
-            setSelectedProjects({})
-            setMessage(`Project assignment ${projectId === null ? "ended" : "saved"} for ${intern.firstName} ${intern.lastName}.`)
+            setMessage(`${project.name} assignment ${action === "end" ? "ended" : "added"} for ${intern.firstName} ${intern.lastName}.`)
         } catch (err) {
-            setError(err.message)
+            setError(saved ? "The assignment was updated. Reload the page to see the latest project list." : err.message)
         } finally {
             setBusy(false)
         }
+        return saved
     }
 
     function handleActivate(intern) {
@@ -203,7 +204,7 @@ function InternManagementPanel() {
                 {!loading && <p className="intern-result-count">{filteredInterns.length} {filteredInterns.length === 1 ? "Intern" : "Interns"}</p>}
             </div>
             {projectFilter && filters.get("from") === "archive" && (
-                <p>Choose another project or Unassigned, then save. This ends the old task assignments and keeps recorded time.{" "}
+                <p>Select End beside the project you want to archive for each assigned Intern.{" "}
                     <Link to={`/supervisor-dashboard/projects?archive=${encodeURIComponent(projectFilter)}`}>Back to project archiving</Link>
                 </p>
             )}
@@ -239,8 +240,8 @@ function InternManagementPanel() {
                         <h3 id="intern-deactivation-title">
                             End the internship for {deactivationCandidate.firstName} {deactivationCandidate.lastName}?
                         </h3>
-                        {deactivationCandidate.currentProjectName && (
-                            <p>This ends the Intern’s assignment to <strong>{deactivationCandidate.currentProjectName}</strong> and their active task assignments.</p>
+                        {deactivationCandidate.currentProjects.length > 0 && (
+                            <p>This closes the Intern’s project and task assignments in <strong>{deactivationCandidate.currentProjects.map((project) => project.name).join(", ")}</strong>.</p>
                         )}
                         <p>The Intern will lose login access. Supervisors can still view their recorded hours.</p>
                         <label htmlFor="intern-deactivation-outcome">Outcome</label>
@@ -287,7 +288,7 @@ function InternManagementPanel() {
                     <div className="intern-table-wrap">
                         <table className="intern-table">
                             <thead>
-                                <tr><th>Intern</th><th>Project</th><th>Status</th><th>Actions</th></tr>
+                                <tr><th>Intern</th><th>Projects</th><th>Status</th><th>Actions</th></tr>
                             </thead>
                             <tbody>
                                 {visibleInterns.map((intern) => (
@@ -298,41 +299,7 @@ function InternManagementPanel() {
                                                 <span>{intern.email}</span>
                                             </th>
                                             <td>
-                                                <span>
-                                                    {intern.currentProjectName || (!intern.internshipId && intern.lastEndedAt && intern.lastProjectName
-                                                        ? `Last project: ${intern.lastProjectName}`
-                                                        : "Unassigned")}
-                                                </span>
-                                                {Boolean(intern.internshipId && intern.isEnabled) && (
-                                                    <div className="intern-project-controls">
-                                                        <select
-                                                            aria-label={`Project for ${intern.firstName} ${intern.lastName}`}
-                                                            value={selectedProjects[intern.id] ?? intern.currentProjectId ?? ""}
-                                                            disabled={busy}
-                                                            onChange={(event) => setSelectedProjects((current) => ({ ...current, [intern.id]: event.target.value }))}
-                                                        >
-                                                            <option value="">Unassigned</option>
-                                                            {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-                                                        </select>
-                                                        <button
-                                                            type="button"
-                                                            className="intern-button activate-button"
-                                                            disabled={
-                                                                busy ||
-                                                                (selectedProjects[intern.id] ?? intern.currentProjectId ?? "") ===
-                                                                (intern.currentProjectId ?? "")
-                                                            }
-                                                            onClick={() =>
-                                                                handleProjectAssignment(
-                                                                    intern,
-                                                                    (selectedProjects[intern.id] ?? intern.currentProjectId ?? "") || null
-                                                                )
-                                                            }
-                                                        >
-                                                            Save
-                                                        </button>
-                                                    </div>
-                                                )}
+                                                <InternProjects intern={intern} projects={projects} busy={busy} onChange={handleProjectAssignment} />
                                             </td>
                                             <td>
                                                 <span className={statusClassName(getInternStatus(intern))}>
@@ -380,6 +347,53 @@ function InternManagementPanel() {
                 </>
             )}
         </section>
+    )
+}
+
+function InternProjects({ intern, projects, busy, onChange }) {
+    const [selectedId, setSelectedId] = useState("")
+    const [endingId, setEndingId] = useState("")
+    const current = intern.currentProjects
+    const canManage = Boolean(intern.internshipId && intern.isEnabled)
+    const available = projects.filter((project) => !current.some((assigned) => assigned.id === project.id))
+    const selected = available.find((project) => project.id === selectedId)
+    const ending = current.find((project) => project.id === endingId)
+    const name = `${intern.firstName} ${intern.lastName}`
+    return (
+        <>
+            {current.length ? (
+                <ul className="intern-project-list">
+                    {current.map((project) => (
+                        <li key={project.id}>
+                            <span>{project.name}</span>
+                            {canManage && <button type="button" className="intern-dialog-cancel" disabled={busy}
+                                aria-label={`End ${project.name} assignment for ${name}`}
+                                onClick={() => setEndingId(project.id)}>End</button>}
+                        </li>
+                    ))}
+                </ul>
+            ) : <span>{!intern.internshipId && intern.lastProjectName ? `Last project: ${intern.lastProjectName}` : "Unassigned"}</span>}
+            {canManage && (ending ? (
+                <div className="intern-project-confirm">
+                    <p>End {name}’s assignment to <strong>{ending.name}</strong>? Their task assignments in this project will also end. Recorded time is kept.</p>
+                    <div className="intern-project-controls">
+                        <button type="button" className="intern-dialog-cancel" disabled={busy} onClick={() => setEndingId("")}>Cancel</button>
+                        <button type="button" className="intern-button deactivate-button" disabled={busy}
+                            onClick={async () => { if (await onChange(intern, ending, "end")) setEndingId("") }}>End assignment</button>
+                    </div>
+                </div>
+            ) : available.length > 0 && (
+                <div className="intern-project-controls">
+                    <select aria-label={`Choose project to add for ${name}`} value={selected?.id || ""} disabled={busy}
+                        onChange={(event) => setSelectedId(event.target.value)}>
+                        <option value="">Choose project to add</option>
+                        {available.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+                    </select>
+                    <button type="button" className="intern-button activate-button" disabled={busy || !selected}
+                        onClick={async () => { if (await onChange(intern, selected, "add")) setSelectedId("") }}>Add project</button>
+                </div>
+            ))}
+        </>
     )
 }
 

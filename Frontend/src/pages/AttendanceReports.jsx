@@ -1,32 +1,50 @@
 import { useEffect, useState } from "react"
 import AppLayout from "../components/AppLayout.jsx"
-import { loadReportSettings, previewReport, saveReportSettings } from "../services/attendanceReportService.js"
+import { loadReportSettings, previewReport, saveReportSettings, sendTestEmail } from "../services/attendanceReportService.js"
 import "../styles/attendanceReports.css"
 
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 export default function AttendanceReports() {
     const [saved, setSaved] = useState(null)
-    const [settings, setSettings] = useState(null)
-    const [date, setDate] = useState("")
+    const [draft, setDraft] = useState(null)
+    const settings = draft ?? saved?.settings
+    const [selectedDate, setSelectedDate] = useState(null)
+    const date = selectedDate ?? saved?.today
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState("")
+    const [loadError, setLoadError] = useState("")
     const [notice, setNotice] = useState("")
 
     useEffect(() => {
-        const controller = new AbortController()
-        loadReportSettings(controller.signal).then(data => {
-            setSaved(data)
-            setSettings(data.settings)
-            setDate(data.today)
-        }).catch(err => {
-            if (!controller.signal.aborted) setError(err.message)
-        })
-        return () => controller.abort()
-    }, [])
+        if (saving) return
+        let request
+        async function refresh() {
+            if (document.hidden) return
+            request?.abort()
+            const controller = new AbortController()
+            request = controller
+            try {
+                const data = await loadReportSettings(controller.signal)
+                if (controller.signal.aborted) return
+                setSaved(data)
+                setLoadError("")
+            } catch (err) {
+                if (!controller.signal.aborted) setLoadError(err.message)
+            }
+        }
+        refresh()
+        const timer = setInterval(refresh, 30000)
+        document.addEventListener("visibilitychange", refresh)
+        return () => {
+            request?.abort()
+            clearInterval(timer)
+            document.removeEventListener("visibilitychange", refresh)
+        }
+    }, [saving])
 
     function change(fields) {
-        setSettings({ ...settings, ...fields })
+        setDraft({ ...settings, ...fields })
         setNotice("")
         setError("")
     }
@@ -57,7 +75,7 @@ export default function AttendanceReports() {
                 skips: settings.skips.map(skip => ({ ...skip, to: skip.to || skip.from }))
             })
             setSaved(data)
-            setSettings(data.settings)
+            setDraft(null)
             setNotice("Report schedule saved.")
         } catch (err) {
             setError(err.message)
@@ -70,11 +88,10 @@ export default function AttendanceReports() {
         <AppLayout>
             <section className="auth-card home-card attendance-reports">
                 <h1>Attendance reports</h1>
-                <p>See which active Interns have no check-in by the morning cut-off.</p>
-                <p className="report-notice"><strong>Preview only.</strong> The schedule is shared by all Supervisors.
-                    Email delivery is not connected.</p>
-                {!settings && (error ? <p role="alert" className="error-message">{error}</p>
-                    : <p role="status">Loading report settings…</p>)}
+                <p>List active Interns who have no check-in by the cut-off. Each Supervisor gets a separate email if anyone is missing.</p>
+                {loadError && <p role="alert" className="error-message">Could not refresh report settings. {loadError}</p>}
+                {!settings && !loadError && <p role="status">Loading report settings…</p>}
+                {saved && <DeliveryNotice delivery={saved.delivery} />}
                 {settings && (
                     <div className="report-columns">
                         <form onSubmit={save}>
@@ -83,7 +100,7 @@ export default function AttendanceReports() {
                                 <label className="report-check">
                                     <input type="checkbox" checked={settings.enabled}
                                         onChange={event => change({ enabled: event.target.checked })} />
-                                    Enable schedule
+                                    Enable reports for all Supervisors
                                 </label>
                                 <label className="form-group">Check-in cut-off (Danish local time)
                                     <input type="time" required value={settings.cutoff}
@@ -133,25 +150,81 @@ export default function AttendanceReports() {
                                 </button>
                                 {error && <p role="alert" className="error-message">{error}</p>}
                                 {notice && <p role="status" className="success-message">{notice}</p>}
+                                {draft?.enabled && saved.delivery.configured && (
+                                    <p>If today’s cut-off has passed, saving may send today’s report immediately.</p>
+                                )}
                                 <button className="auth-button">{saving ? "Saving…" : "Save schedule"}</button>
                             </fieldset>
                         </form>
                         <div>
                             <h2>Report preview</h2>
-                            <p>{saved.settings.enabled ? "Showing the saved schedule." : "The schedule is off. You can still preview a report."}</p>
-                            {saved.settings !== settings && <p><strong>Save your changes to update the preview.</strong></p>}
+                            {!saved.settings.enabled && <p>The schedule is off. You can still preview a report.</p>}
+                            {draft && <p><strong>Save your changes to update the preview.</strong></p>}
                             <label className="form-group">Report date
-                                <input type="date" value={date} onChange={event => setDate(event.target.value)} />
+                                <input type="date" value={date} onChange={event => setSelectedDate(event.target.value)} />
                             </label>
                             {date && <ReportPreview date={date} saved={saved} />}
-                            <h2>Recipients</h2>
-                            <p>All enabled Supervisors are included automatically.</p>
+                            <h2>Enabled Supervisors</h2>
                             <ul>{saved.recipients.map(email => <li key={email}>{email}</li>)}</ul>
+                            <DeliveryStatus delivery={saved.delivery} />
                         </div>
                     </div>
                 )}
             </section>
         </AppLayout>
+    )
+}
+
+function DeliveryNotice({ delivery }) {
+    if (delivery.mode === "off") {
+        return <p className="report-notice">Email is off on the server. You can save a schedule and preview reports.</p>
+    }
+    if (!delivery.configured) {
+        return <p className="report-notice">Email setup is incomplete. Check the mail settings on the server before sending.</p>
+    }
+    return delivery.mode === "mailpit"
+        ? <p className="report-notice"><strong>Local testing.</strong> Mailpit collects all messages on the server PC. Nothing goes to external inboxes.</p>
+        : <p className="report-notice"><strong>External email.</strong> Reports go to the Supervisors’ email addresses.</p>
+}
+
+function DeliveryStatus({ delivery }) {
+    const [sending, setSending] = useState(false)
+    const [message, setMessage] = useState("")
+    const [error, setError] = useState("")
+    const run = delivery.lastRun
+
+    async function testEmail() {
+        setSending(true)
+        setMessage("")
+        setError("")
+        try {
+            const result = await sendTestEmail()
+            setMessage(result.message)
+        } catch (err) {
+            setError(err.message)
+        } finally {
+            setSending(false)
+        }
+    }
+
+    return (
+        <section aria-label="Email delivery">
+            <h2>Last scheduled report</h2>
+            {!run ? <p>No scheduled email attempts yet.</p> : (
+                <div role="status">
+                    <p>{new Date(run.attemptedAt).toLocaleString()}</p>
+                    <p>{run.sent} accepted by the mail server · {run.failed} failed · {run.pending} unconfirmed</p>
+                </div>
+            )}
+            {delivery.configured && <>
+                <button type="button" className="home-retry" onClick={testEmail} disabled={sending}>
+                    {sending ? "Sending…" : "Send test email"}
+                </button>
+                <p>Only your address is used. The test contains no attendance data.</p>
+                {message && <p role="status" className="success-message">{message}</p>}
+                {error && <p role="alert" className="error-message">{error}</p>}
+            </>}
+        </section>
     )
 }
 
@@ -162,14 +235,14 @@ function ReportPreview({ date, saved }) {
     useEffect(() => {
         const controller = new AbortController()
         previewReport(date, controller.signal).then(data => {
-            setResult({ date, saved, version, data })
+            if (!controller.signal.aborted) setResult({ date, saved, version, data })
         }).catch(err => {
             if (!controller.signal.aborted) setResult({ date, saved, version, error: err.message })
         })
         return () => controller.abort()
     }, [date, saved, version])
 
-    if (result?.date !== date || result.saved !== saved || result.version !== version) {
+    if (result?.date !== date || result.version !== version) {
         return <p role="status">Loading preview…</p>
     }
 
@@ -179,10 +252,10 @@ function ReportPreview({ date, saved }) {
             {result.error ? <p role="alert">{result.error}</p> : (
                 <div role="status">
                     {report.skipReason ? <p>Skipped. {report.skipReason}</p>
-                        : date > saved.today ? <p>Reporting day. The cut-off is {saved.settings.cutoff}.</p>
+                        : date > result.saved.today ? <p>Reporting day. The cut-off is {result.saved.settings.cutoff}.</p>
                         : <>
                             {report.beforeCutoff && <p>The cut-off has not passed. This list may change.</p>}
-                            <strong>{report.beforeCutoff ? "No check-in yet" : `No check-in by ${saved.settings.cutoff}`} ({report.missing.length})</strong>
+                            <strong>{report.beforeCutoff ? "No check-in yet" : `No check-in by ${result.saved.settings.cutoff}`} ({report.missing.length})</strong>
                             {!report.missing.length && <p>No missing check-ins. No report is needed.</p>}
                             {report.missing.length > 0 && (
                                 <ul>{report.missing.map((intern, i) => (

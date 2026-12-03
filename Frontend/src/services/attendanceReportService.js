@@ -26,3 +26,7 @@ export function saveReportSettings(settings) {
 export function previewReport(date, signal) {
     return request(`/preview?date=${encodeURIComponent(date)}`, { signal })
 }
+
+export function sendTestEmail() {
+    return request("/test", { method: "POST" })
+}

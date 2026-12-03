@@ -43,8 +43,11 @@ CREATE TABLE IF NOT EXISTS report_schedule (
     id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
     singleton_key INTEGER NOT NULL DEFAULT 1 UNIQUE CHECK (singleton_key = 1),
     configured_by_user_id TEXT NOT NULL,
-    recipient_email TEXT NOT NULL,
+    recipient_email TEXT NOT NULL DEFAULT '', -- retained for compatibility with older databases
     send_at TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
+    weekdays TEXT NOT NULL DEFAULT '[1,2,3,4,5]',
+    skips TEXT NOT NULL DEFAULT '[]',
     FOREIGN KEY (configured_by_user_id) REFERENCES user_account(id)
 );
 

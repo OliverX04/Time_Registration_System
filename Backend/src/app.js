@@ -8,6 +8,7 @@ import { loginRouter } from "./routes/login.js"
 import { accountRouter } from "./routes/account.js"
 import { projectsRouter } from "./routes/projects.js"
 import { attendanceRouter } from "./routes/attendance.js"
+import { attendanceReportsRouter } from "./routes/attendanceReports.js"
 import { internshipsRouter } from "./routes/internships.js"
 import { taskTimeRouter } from "./routes/taskTime.js"
 import { statisticsRouter } from "./routes/statistics.js"
@@ -24,6 +25,7 @@ app.use("/login", loginRouter)
 app.use("/account", accountRouter)
 app.use("/projects", projectsRouter)
 app.use("/attendance", attendanceRouter)
+app.use("/attendance-reports", attendanceReportsRouter)
 app.use("/internships", internshipsRouter)
 app.use("/task-time", taskTimeRouter)
 app.use("/statistics", statisticsRouter)

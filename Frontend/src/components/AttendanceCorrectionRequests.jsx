@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
+import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import { attendanceQueueChanged, getAttendanceCorrectionRequests, reviewAttendanceCorrection } from "../services/attendanceService.js"
 
 export function CorrectionDetails({ request }) {
@@ -20,6 +21,7 @@ export default function AttendanceCorrectionRequests({ onApproved, disabled, bus
     const [error, setError] = useState("")
     const [loadError, setLoadError] = useState("")
     const [version, setVersion] = useState(0)
+    useAutoRefresh(() => setVersion((current) => current + 1), !busy)
 
     useEffect(() => {
         if (busy) return
@@ -34,12 +36,7 @@ export default function AttendanceCorrectionRequests({ onApproved, disabled, bus
             },
             (err) => { if (active) setLoadError(err.message) }
         )
-        const refresh = () => setVersion((current) => current + 1)
-        window.addEventListener("focus", refresh)
-        return () => {
-            active = false
-            window.removeEventListener("focus", refresh)
-        }
+        return () => { active = false }
     }, [version, busy])
 
     async function review(request, decision) {

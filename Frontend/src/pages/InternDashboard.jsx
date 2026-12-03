@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react"
 import { Link } from "react-router-dom"
+import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import { getProjects } from "../services/projectService.js"
 import AppLayout from "../components/AppLayout.jsx"
 import AttendancePanel from "../components/AttendancePanel.jsx"
@@ -8,27 +9,22 @@ function InternDashboard() {
     const [projects, setProjects] = useState(null)
     const [error, setError] = useState("")
     const [version, setVersion] = useState(0)
+    useAutoRefresh(() => setVersion((value) => value + 1))
 
     useEffect(() => {
-        let currentLoad = 0
         let active = true
         async function loadProjects() {
-            const load = ++currentLoad
-            setProjects(null)
-            setError("")
             try {
                 const result = await getProjects()
-                if (active && load === currentLoad) setProjects(result)
+                if (!active) return
+                setProjects(result)
+                setError("")
             } catch {
-                if (active && load === currentLoad) setError("Could not load your projects.")
+                if (active) setError("Could not load your projects.")
             }
         }
         loadProjects()
-        window.addEventListener("focus", loadProjects)
-        return () => {
-            active = false
-            window.removeEventListener("focus", loadProjects)
-        }
+        return () => { active = false }
     }, [version])
 
     return (

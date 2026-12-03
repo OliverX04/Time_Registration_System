@@ -3,6 +3,7 @@ import "../styles/internManagement.css"
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
+import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import {
     getInterns,
     activateIntern,
@@ -25,6 +26,9 @@ function InternManagementPanel() {
     const statusFilter = ["awaiting", "active", "former"].includes(requestedStatus) ? requestedStatus : "all"
     const projectFilter = filters.get("project") || ""
     const [loading, setLoading] = useState(true)
+    const [listError, setListError] = useState("")
+    const [version, setVersion] = useState(0)
+    useAutoRefresh(() => setVersion((value) => value + 1), !busy && !scheduleIntern)
     const [page, setPage] = useState(1)
     const [deactivationCandidate, setDeactivationCandidate] = useState(null)
     const [deactivationOutcome, setDeactivationOutcome] = useState("COMPLETED")
@@ -61,7 +65,9 @@ function InternManagementPanel() {
     if (page > pageCount) setPage(pageCount)
     const visibleInterns = filteredInterns.slice((page - 1) * pageSize, page * pageSize)
 
+    // A mutation cancels any older list request and reloads both lists when it finishes.
     useEffect(() => {
+        if (busy) return
         let cancelled = false
 
         async function loadInterns() {
@@ -70,9 +76,10 @@ function InternManagementPanel() {
                 if (!cancelled) {
                     setInterns(data)
                     setProjects(availableProjects)
+                    setListError("")
                 }
             } catch (err) {
-                if (!cancelled) setError(err.message)
+                if (!cancelled) setListError(err.message)
             } finally {
                 if (!cancelled) setLoading(false)
             }
@@ -83,27 +90,23 @@ function InternManagementPanel() {
         return () => {
             cancelled = true
         }
-    }, [])
+    }, [version, busy])
 
     async function handleProjectAssignment(intern, project, action) {
         if (busy) return false
         setBusy(true)
         setError("")
         setMessage("")
-        let saved = false
         try {
             await updateProjectAssignment(intern.id, project.id, action)
-            saved = true
-            const [data, availableProjects] = await Promise.all([getInterns(), getProjects()])
-            setInterns(data)
-            setProjects(availableProjects)
             setMessage(`${project.name} assignment ${action === "end" ? "ended" : "added"} for ${intern.firstName} ${intern.lastName}.`)
+            return true
         } catch (err) {
-            setError(saved ? "The assignment was updated. Reload the page to see the latest project list." : err.message)
+            setError(err.message)
+            return false
         } finally {
             setBusy(false)
         }
-        return saved
     }
 
     function handleActivate(intern) {
@@ -121,16 +124,12 @@ function InternManagementPanel() {
 
         setBusy(true)
         setActivationError("")
-        let activated = false
         try {
             await activateIntern(activationCandidate.id, activationStartDate)
-            activated = true
             setActivationCandidate(null)
             setMessage(`${activationCandidate.firstName} ${activationCandidate.lastName} was activated.`)
-            setInterns(await getInterns())
         } catch (err) {
-            if (activated) setError("The Intern was activated, but the list could not be refreshed. Reload the page to see the updated list.")
-            else setActivationError(err.fieldErrors?.startDate || err.message)
+            setActivationError(err.fieldErrors?.startDate || err.message)
         } finally {
             setBusy(false)
         }
@@ -152,7 +151,6 @@ function InternManagementPanel() {
 
         try {
             await deactivateIntern(deactivationCandidate.id, deactivationOutcome)
-            setInterns(await getInterns())
             setMessage(`Internship ended for ${deactivationCandidate.firstName} ${deactivationCandidate.lastName}.`)
             setDeactivationCandidate(null)
         } catch (err) {
@@ -209,6 +207,7 @@ function InternManagementPanel() {
                 </p>
             )}
 
+            {listError && <p className="intern-error-message" role="alert">{listError}</p>}
             {error && (
                 <p className="intern-error-message" role="alert">
                     {error}
@@ -273,7 +272,7 @@ function InternManagementPanel() {
             )}
 
             {loading && <p role="status">Loading Interns…</p>}
-            {!loading && interns.length === 0 && !error && (
+            {!loading && interns.length === 0 && !error && !listError && (
                 <p>No registered interns found.</p>
             )}
 
@@ -323,8 +322,8 @@ function InternManagementPanel() {
                                             </td>
                                         </tr>
                                         {scheduleIntern?.id === intern.id && <tr className="intern-schedule-row"><td colSpan={4}>
-                                            {scheduleIntern && <PresenceSchedule key={scheduleIntern.id} intern={scheduleIntern} onCancel={() => setScheduleIntern(null)} onSaved={async () => {
-                                                setInterns(await getInterns())
+                                            {scheduleIntern && <PresenceSchedule key={scheduleIntern.id} intern={scheduleIntern} onCancel={() => setScheduleIntern(null)} onSaved={() => {
+                                                setVersion((value) => value + 1)
                                                 setScheduleIntern(null)
                                                 setMessage("Presence schedule saved.")
                                             }} />}

@@ -37,11 +37,8 @@ function Login() {
     return (
         <div className="auth-page">
             <div className="auth-card">
-                <h1>Log In</h1>
-
-                <p className="auth-subtitle">
-                    Log in to access your account.
-                </p>
+                <h1>Time registration</h1>
+                <p className="auth-subtitle">Log in with your email and password.</p>
 
                 {state?.registeredEmail === email && (
                     <p className="success-message" role="status">
@@ -107,14 +104,14 @@ function Login() {
                         className="auth-button"
                         disabled={isSubmitting}
                     >
-                        {isSubmitting ? "Signing in…" : "Log In"}
+                        {isSubmitting ? "Signing in…" : "Log in"}
                     </button>
                 </form>
 
                 <p className="auth-switch">
                     Don't have an account?{" "}
                     <Link to="/register">
-                        Create account
+                        Create an Intern account
                     </Link>
                 </p>
             </div>

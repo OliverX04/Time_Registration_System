@@ -56,7 +56,7 @@ function ChangePassword() {
 
     return (
         <AppLayout>
-            <div className="auth-card dashboard-card">
+            <div className="auth-card">
                 <h1>Change password</h1>
                 <form onSubmit={handleSubmit}>
                     <div className="form-group">

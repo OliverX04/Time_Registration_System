@@ -10,6 +10,7 @@ import {
 import "../styles/sidebar.css"
 
 function AppLayout({ children }) {
+    const [menuOpen, setMenuOpen] = useState(false)
     const navigate = useNavigate()
     const user = getCurrentUser()
     const internId = user?.role === "INTERN" ? user.id : null
@@ -93,35 +94,42 @@ function AppLayout({ children }) {
         <div className="app-layout">
             <a className="skip-link" href="#main-content">Skip to content</a>
             <aside className="sidebar">
-                <nav className="sidebar-navigation" aria-label="Main navigation">
+                <div className="sidebar-header">
+                    <div>
+                        <strong>{user?.firstName} {user?.lastName}</strong>
+                        <small>{isSupervisor ? "Supervisor" : "Intern"}</small>
+                    </div>
+                    <button type="button" className="sidebar-toggle" aria-expanded={menuOpen}
+                        aria-controls="main-navigation" onClick={() => setMenuOpen(!menuOpen)}>
+                        {menuOpen ? "Close menu" : "Menu"}
+                        {!menuOpen && (isSupervisor ? pendingCount : decisionCount) > 0 && (
+                            <span className="sidebar-notification-badge">{isSupervisor ? pendingCount : decisionCount}</span>
+                        )}
+                    </button>
+                </div>
+                <nav id="main-navigation" className={menuOpen ? "sidebar-navigation is-open" : "sidebar-navigation"}
+                    aria-label="Main navigation" onClick={() => setMenuOpen(false)}>
                     <NavLink className="sidebar-link" to={homePath} end>
                         Home
                     </NavLink>
 
-                    {!isSupervisor && (
+                    {isSupervisor && (
                         <>
-                            <NavLink className="sidebar-link sidebar-link-with-badge" to={`${homePath}/attendance-history`}>
-                                Attendance History
-                                {decisionCount > 0 && (
-                                    <span className="sidebar-notification-badge"
-                                        aria-label={`${decisionCount} unread correction notifications`}>
-                                        {decisionCount > 99 ? "99+" : decisionCount}
-                                    </span>
-                                )}
-                            </NavLink>
-
+                            <NavLink className="sidebar-link" to={`${homePath}/interns`}>Interns</NavLink>
+                            <NavLink className="sidebar-link" to={`${homePath}/projects`}>Projects</NavLink>
                         </>
                     )}
+                    <NavLink className="sidebar-link" to={`${homePath}/tasks`}>Tasks</NavLink>
 
-                    {isSupervisor && (
-                        <NavLink className="sidebar-link" to={`${homePath}/projects`}>
-                            Projects
-                        </NavLink>
-                    )}
-
-                    {isSupervisor && (
-                        <NavLink className="sidebar-link" to={`${homePath}/interns`}>
-                            Interns
+                    {!isSupervisor && (
+                        <NavLink className="sidebar-link sidebar-link-with-badge" to={`${homePath}/attendance-history`}>
+                            Attendance history
+                            {decisionCount > 0 && (
+                                <span className="sidebar-notification-badge"
+                                    aria-label={`${decisionCount} unread correction notifications`}>
+                                    {decisionCount > 99 ? "99+" : decisionCount}
+                                </span>
+                            )}
                         </NavLink>
                     )}
 
@@ -140,36 +148,17 @@ function AppLayout({ children }) {
                         Statistics
                     </NavLink>
 
-                    <NavLink className="sidebar-link" to={`${homePath}/tasks`}>
-                        Tasks
-                    </NavLink>
-
                     {isSupervisor && (
-                        <NavLink
-                            className="sidebar-link"
-                            to={`${homePath}/register-supervisor`}
-                        >
-                            Invite Supervisor
-                        </NavLink>
+                        <div className="sidebar-group">
+                            <NavLink className="sidebar-link" to={`${homePath}/register-supervisor`}>Invite Supervisor</NavLink>
+                            <NavLink className="sidebar-link" to={`${homePath}/backups`}>Database backups</NavLink>
+                        </div>
                     )}
 
-                    <NavLink className="sidebar-link" to="/change-password">
-                        Change password
-                    </NavLink>
-
-                    {isSupervisor && (
-                        <NavLink className="sidebar-link" to={`${homePath}/backups`}>
-                            Database backups
-                        </NavLink>
-                    )}
-
-                    <button
-                        className="sidebar-link sidebar-logout"
-                        type="button"
-                        onClick={handleLogout}
-                    >
-                        Logout
-                    </button>
+                    <div className="sidebar-group">
+                        <NavLink className="sidebar-link" to="/change-password">Change password</NavLink>
+                        <button className="sidebar-link" type="button" onClick={handleLogout}>Log out</button>
+                    </div>
                 </nav>
             </aside>
 

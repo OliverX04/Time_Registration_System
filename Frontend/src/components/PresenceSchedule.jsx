@@ -31,7 +31,7 @@ export default function PresenceSchedule({ intern, onSaved, onCancel }) {
     return (<div className="presence-schedule">
                     <form className="statistics-settings presence-schedule-form" onSubmit={saveExpectedHours}>
                         <div>
-                            <h2>Expected presence schedule - {intern.firstName} {intern.lastName}</h2>
+                            <h2>Expected hours for {intern.firstName} {intern.lastName}</h2>
                             <p>Expected hours are divided across the selected workdays, up to 100 internship workdays (740 hours by default).</p>
                         </div>
                         <label className="statistics-filter-field" htmlFor="expected-weekly-hours">
@@ -63,7 +63,7 @@ export default function PresenceSchedule({ intern, onSaved, onCancel }) {
                         </fieldset>
                         <div className="presence-schedule-actions">
                         <button type="submit" disabled={isSavingSettings || !workingDays.length}>
-                            {isSavingSettings ? "Saving..." : "Save schedule"}
+                            {isSavingSettings ? "Saving..." : "Save hours"}
                         </button>
                         <button type="button" disabled={isSavingSettings} onClick={onCancel}>Close</button>
                         </div>

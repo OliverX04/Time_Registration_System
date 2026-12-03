@@ -39,7 +39,6 @@ export default function AttendanceRequestForm({ session, internships, busy, setB
 
     return (
         <form className="attendance-correction-form" onSubmit={submit}>
-            <h2>{session ? "Request attendance correction" : "Report missing attendance"}</h2>
             <p>Times use your local time zone.</p>
             {!session && <label className="form-group">
                 Internship

@@ -21,6 +21,25 @@
     max-width: 1120px;
 }
 
+.app-content .auth-card h1,
+.app-content .auth-subtitle {
+    text-align: left;
+}
+
+.app-content .auth-card {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.app-content .auth-card h1 {
+    margin-bottom: 20px;
+}
+
+.app-content :is(a, button, summary):focus-visible {
+    outline: 3px solid #2563eb;
+    outline-offset: 2px;
+}
+
 .auth-card h1 {
     margin: 0 0 8px;
     text-align: center;
@@ -290,6 +309,13 @@
 @media (max-width: 600px) {
     .auth-card {
         padding: 28px 22px;
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+        min-width: 0;
+        font-size: 16px;
     }
 
     .name-row {

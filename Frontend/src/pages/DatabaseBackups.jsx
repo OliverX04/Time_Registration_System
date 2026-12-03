@@ -128,7 +128,7 @@ export default function DatabaseBackups() {
                 <h1>Database backups</h1>
                 <button type="button" className="auth-button" disabled={busy || loading}
                     onClick={handleBackupNow}>
-                    {creatingBackup ? "Creating backup…" : "Backup now"}
+                    {creatingBackup ? "Creating backup…" : "Back up now"}
                 </button>
                 {backupNotice && <p className="success-message" role="status">{backupNotice}</p>}
                 {loading && <p role="status">Loading backups…</p>}

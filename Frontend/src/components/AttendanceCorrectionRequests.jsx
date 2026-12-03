@@ -63,7 +63,7 @@ export default function AttendanceCorrectionRequests({ onApproved, disabled, bus
             <div className="attendance-request-queue-heading">
                 <h2 id="attendance-request-queue-title">Attendance correction requests</h2>
                 <div className="attendance-request-queue-actions">
-                    <Link className="attendance-history-link" to="corrections">Show history</Link>
+                    <Link className="attendance-history-link" to="corrections">View reviewed requests</Link>
                     <button className="attendance-action attendance-queue-reload" type="button"
                         aria-label="Refresh requests" title="Refresh requests" disabled={busy || (!requests && !loadError)}
                         onClick={() => { setRequests(null); setError(""); setLoadError(""); setVersion((current) => current + 1) }}>

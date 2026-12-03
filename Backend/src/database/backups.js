@@ -4,6 +4,7 @@ import fs from "node:fs"
 import path from "node:path"
 import db, { databasePath, openDatabase, replaceDatabase } from "./db.js"
 import { defaultSchedule, latestScheduledSlot, publicSchedule, validateSchedule } from "./backupSchedule.js"
+import { copenhagenDate } from "../validation/internshipDates.js"
 
 const directory = `${databasePath}.backups`
 const scheduledName = /^(?:daily|weekly)-\d{4}-\d{2}-\d{2}(?:T\d{2}_\d{2})?\.sqlite$/
@@ -141,6 +142,14 @@ export function restoreBackup(id) {
             }
             restored.prepare("INSERT OR REPLACE INTO session_revision (singleton, value) VALUES (1, ?)").run(randomUUID())
             restored.prepare("DELETE FROM supervisor_invitation WHERE used_at IS NULL").run()
+            // Restoring an earlier snapshot cannot undo mail already submitted today.
+            const today = copenhagenDate(new Date())
+            for (const row of db.prepare("SELECT * FROM report_delivery WHERE report_date = ?").all(today)) {
+                restored.prepare(`
+                    INSERT OR REPLACE INTO report_delivery (report_date, supervisor_id, attempted_at, status)
+                    VALUES (@report_date, @supervisor_id, @attempted_at, @status)
+                `).run(row)
+            }
         } finally {
             restored.close()
         }

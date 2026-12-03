@@ -139,6 +139,12 @@ function AppLayout({ children }) {
                         </NavLink>
                     )}
 
+                    {isSupervisor && (
+                        <NavLink className="sidebar-link" to={`${homePath}/attendance-reports`}>
+                            Attendance reports
+                        </NavLink>
+                    )}
+
                     <NavLink className="sidebar-link" to={`${homePath}/statistics`}>
                         Statistics
                     </NavLink>

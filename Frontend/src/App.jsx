@@ -9,6 +9,7 @@ import AttendanceHistory from "./pages/AttendanceHistory.jsx"
 import AttendanceCorrectionHistory from "./pages/AttendanceCorrectionHistory.jsx"
 import AttendanceCorrectionRequest from "./pages/AttendanceCorrectionRequest.jsx"
 import AttendanceManagement from "./pages/AttendanceManagement.jsx"
+import AttendanceReports from "./pages/AttendanceReports.jsx"
 import Statistics from "./pages/Statistics.jsx"
 import Interns from "./pages/Interns.jsx"
 import ChangePassword from "./pages/ChangePassword.jsx"
@@ -142,6 +143,15 @@ function App() {
                 element={
                     <ProtectedRoute requiredRole="SUPERVISOR">
                         <AttendanceManagement />
+                    </ProtectedRoute>
+                }
+            />
+
+            <Route
+                path="/supervisor-dashboard/attendance-reports"
+                element={
+                    <ProtectedRoute requiredRole="SUPERVISOR">
+                        <AttendanceReports />
                     </ProtectedRoute>
                 }
             />

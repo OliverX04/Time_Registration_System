@@ -9,7 +9,16 @@ export function runMigrations(db) {
         addTaskAssignmentOwner(db)
         addActiveProjectAssignmentConstraint(db)
         addInternStatisticsSettings(db)
+        addReportSettings(db)
     })()
+}
+
+function addReportSettings(db) {
+    const columns = db.prepare("PRAGMA table_info(report_schedule)").all().map(column => column.name)
+    if (!columns.length) return
+    if (!columns.includes("enabled")) db.exec("ALTER TABLE report_schedule ADD COLUMN enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1))")
+    if (!columns.includes("weekdays")) db.exec("ALTER TABLE report_schedule ADD COLUMN weekdays TEXT NOT NULL DEFAULT '[1,2,3,4,5]'")
+    if (!columns.includes("skips")) db.exec("ALTER TABLE report_schedule ADD COLUMN skips TEXT NOT NULL DEFAULT '[]'")
 }
 
 function addInternStatisticsSettings(db) {

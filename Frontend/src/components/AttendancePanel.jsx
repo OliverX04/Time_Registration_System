@@ -92,7 +92,6 @@ function AttendancePanel() {
     return (
         <section className="task-section" aria-labelledby="attendance-heading">
             <h2 id="attendance-heading">Attendance</h2>
-            <p className="task-helper">Register your arrival and departure time.</p>
 
             {error && <p className="error-message" role="alert">{error}</p>}
             {success && <p className="success-message" role="status">{success}</p>}
@@ -107,7 +106,7 @@ function AttendancePanel() {
                     </div>
                     {isStatusKnown ? (
                         <button className="auth-button attendance-button" disabled={isBusy} onClick={handleAttendanceAction}>
-                            {isBusy ? "Saving..." : session ? "Check Out" : "Check In"}
+                            {isBusy ? "Saving..." : session ? "Check out" : "Check in"}
                         </button>
                     ) : (
                         <button className="auth-button attendance-button" disabled={isBusy} onClick={retryStatus}>
@@ -121,7 +120,9 @@ function AttendancePanel() {
 }
 
 function formatTime(timestamp) {
-    return new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    const date = new Date(timestamp)
+    const time = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    return date.toDateString() === new Date().toDateString() ? time : `${date.toLocaleDateString()}, ${time}`
 }
 
 export default AttendancePanel

@@ -19,7 +19,11 @@ export default function AttendanceCorrectionRequest() {
     useEffect(() => {
         let active = true
         getAttendanceHistory().then(
-            (result) => { if (active) setHistory(result) },
+            (result) => {
+                if (!active) return
+                setHistory(result)
+                if (!result.sessions.length) setRequestType("missing")
+            },
             (err) => { if (active) setError(err.message) }
         )
         return () => { active = false }
@@ -38,7 +42,7 @@ export default function AttendanceCorrectionRequest() {
     return (
         <AppLayout>
             <div className="auth-card dashboard-card attendance-history-card">
-                <Link className="attendance-history-link" to={historyPath}>← Back to Attendance History</Link>
+                <Link className="attendance-history-link" to={historyPath}>← Back to Attendance history</Link>
                 <h1>Request correction</h1>
                 {error && <p className="error-message" role="alert">{error}</p>}
                 {!history && !error && <p role="status">Loading attendance…</p>}
@@ -50,7 +54,7 @@ export default function AttendanceCorrectionRequest() {
                             setRequestType(event.target.value)
                             setSelection("")
                         }}>
-                            <option value="existing">Request correction</option>
+                            <option value="existing" disabled={!sessionsByDay.size}>Correct an existing entry</option>
                             <option value="missing">Report missing attendance</option>
                         </select>
                     </label>

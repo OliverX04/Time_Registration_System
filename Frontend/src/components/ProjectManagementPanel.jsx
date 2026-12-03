@@ -134,9 +134,8 @@ function ProjectManagementPanel() {
     }
 
     return (
-        <section className="task-section" aria-labelledby="projects-heading">
-            <h2 id="projects-heading">Manage Projects</h2>
-            <p className="task-helper">Create, edit or archive projects. Archiving keeps tasks and recorded time.</p>
+        <section aria-labelledby="projects-heading">
+            <h1 id="projects-heading">Projects</h1>
             <div className="project-toolbar">
                 <label className="project-filter">
                     <input type="checkbox" checked={includeArchived} disabled={isBusy}
@@ -146,7 +145,7 @@ function ProjectManagementPanel() {
                         }} />
                     Show archived projects
                 </label>
-                <button className="project-action project-action-primary" disabled={isBusy || isLoading} onClick={() => openForm()}>New Project</button>
+                <button className="project-action project-action-primary" disabled={isBusy || isLoading} onClick={() => openForm()}>New project</button>
             </div>
             {error && <p className="error-message" role="alert">{error}</p>}
             {success && <p className="success-message" role="status">{success}</p>}
@@ -182,16 +181,16 @@ function ProjectManagementPanel() {
             )}
             {isFormOpen && (
                 <form className="task-panel project-form" onSubmit={handleSave} noValidate>
-                    <h3>{editingId ? "Edit Project" : "Create Project"}</h3>
+                    <h3>{editingId ? "Edit project" : "Create project"}</h3>
                     <div className="form-group">
-                        <label htmlFor="projectName">Project Name</label>
+                        <label htmlFor="projectName">Project name</label>
                         <input id="projectName" value={name} required
                             onChange={(event) => setName(event.target.value)}
                             aria-invalid={Boolean(fieldErrors.name)} aria-describedby={fieldErrors.name ? "projectName-error" : undefined} />
                         {fieldErrors.name && <p className="field-error" id="projectName-error">{fieldErrors.name}</p>}
                     </div>
                     <div className="form-group">
-                        <label htmlFor="projectDescription">Project Description (optional)</label>
+                        <label htmlFor="projectDescription">Project description (optional)</label>
                         <textarea id="projectDescription" rows="3" value={description}
                             onChange={(event) => setDescription(event.target.value)}
                             aria-invalid={Boolean(fieldErrors.description)} aria-describedby={fieldErrors.description ? "projectDescription-error" : undefined} />
@@ -202,7 +201,7 @@ function ProjectManagementPanel() {
                     <div className="project-actions">
                         <button type="button" className="project-action" disabled={isBusy} onClick={closeForm}>Cancel</button>
                         <button type="submit" className="project-action project-action-primary" disabled={isBusy || isLoading}>
-                            {isBusy ? "Saving..." : editingId ? "Save Changes" : "Create Project"}
+                            {isBusy ? "Saving..." : editingId ? "Save changes" : "Create project"}
                         </button>
                     </div>
                 </form>
@@ -216,9 +215,9 @@ function ProjectManagementPanel() {
                     ) : <p>New tasks cannot be created in an archived project.</p>}
                     <div className="project-actions">
                         <Link className="project-action" to={`/supervisor-dashboard/interns?project=${encodeURIComponent(archiveCandidate.id)}&from=archive`}>View assigned Interns</Link>
-                        <button className="project-action" disabled={isBusy} onClick={() => setFilters({})}>Cancel Archive</button>
+                        <button className="project-action" disabled={isBusy} onClick={() => setFilters({})}>Cancel archive</button>
                         <button className="project-action project-action-primary" disabled={isBusy || isLoading || archiveCandidate.activeAssignmentCount > 0} onClick={handleArchive}>
-                            {isBusy ? "Archiving..." : "Confirm Archive"}
+                            {isBusy ? "Archiving..." : "Confirm archive"}
                         </button>
                     </div>
                 </section>

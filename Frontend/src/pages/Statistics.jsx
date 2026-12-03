@@ -91,12 +91,11 @@ function Statistics() {
         <AppLayout>
             <div className="statistics-page">
                 <header className="statistics-heading">
-                    <h1>{view === "project" ? "Project Statistics" : isSupervisor ? "Intern Statistics" : "My Statistics"}</h1>
-                    <p>Presence and task time are shown separately.</p>
+                    <h1>Statistics</h1>
                 </header>
 
                 <div className="statistics-switches" role="group" aria-label="Statistics view">
-                    {["intern", "project"].map((value) => <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)}>{value === "intern" ? "Intern Statistics" : "Project Statistics"}</button>)}
+                    {["intern", "project"].map((value) => <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)}>{value === "intern" ? (isSupervisor ? "By Intern" : "My hours") : "By project"}</button>)}
                 </div>
                 <form className="statistics-filters" onSubmit={applyFilters}>
                     <div className="statistics-filter-field">

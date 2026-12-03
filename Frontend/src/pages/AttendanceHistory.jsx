@@ -53,14 +53,13 @@ function AttendanceHistory() {
         <AppLayout>
             <div className="auth-card dashboard-card attendance-history-card">
                 <div className="attendance-history-heading">
-                    <h1>Attendance History</h1>
+                    <h1>Attendance history</h1>
                     <button className="attendance-action attendance-reload" type="button" disabled={isLoading}
                         aria-label="Reload attendance history" title="Reload attendance history"
                         onClick={() => { setIsLoading(true); setVersion((current) => current + 1) }}>
                         <span aria-hidden="true">↻</span>
                     </button>
                 </div>
-                <p className="auth-subtitle">Your registered attendance sessions, newest first.</p>
 
                 {isLoading && <p className="task-helper">Loading attendance history...</p>}
                 {error && <p className="error-message" role="alert">{error}</p>}
@@ -85,7 +84,7 @@ function AttendanceHistory() {
                         <strong>Pending</strong>
                         <CorrectionDetails request={request} />
                     </article>)}
-                    <Link className="attendance-history-link" to="corrections">Show history</Link>
+                    <Link className="attendance-history-link" to="corrections">View reviewed requests</Link>
                 </section>}
 
                 {!isLoading && !error && sessions.length === 0 && (
@@ -105,20 +104,20 @@ function AttendanceHistory() {
 
                                 <div className="attendance-entry-list">
                                     <div className="attendance-entry-headings" aria-hidden="true">
-                                        <span>Check In</span>
-                                        <span>Check Out</span>
+                                        <span>Check-in</span>
+                                        <span>Check-out</span>
                                         <span>Duration</span>
                                         <span>Status</span>
                                     </div>
 
                                     {group.sessions.map((session) => (
                                         <article className="attendance-entry" key={session.id}>
-                                            <p aria-label={`Check In: ${formatTime(session.checkedInAt)}`}>
-                                                <span className="attendance-entry-label" aria-hidden="true">Check In</span>
+                                            <p aria-label={`Check-in: ${formatTime(session.checkedInAt)}`}>
+                                                <span className="attendance-entry-label" aria-hidden="true">Check-in</span>
                                                 <strong>{formatTime(session.checkedInAt)}</strong>
                                             </p>
-                                            <p aria-label={`Check Out: ${session.checkedOutAt ? formatTime(session.checkedOutAt) : "Not checked out"}`}>
-                                                <span className="attendance-entry-label" aria-hidden="true">Check Out</span>
+                                            <p aria-label={`Check-out: ${session.checkedOutAt ? formatTime(session.checkedOutAt) : "Not checked out"}`}>
+                                                <span className="attendance-entry-label" aria-hidden="true">Check-out</span>
                                                 <strong>{session.checkedOutAt ? formatTime(session.checkedOutAt) : "—"}</strong>
                                             </p>
                                             <p aria-label={`Duration: ${session.checkedOutAt ? formatDuration(session) : "Not available"}`}>

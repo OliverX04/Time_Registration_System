@@ -59,20 +59,20 @@ function Register() {
     return (
         <div className="auth-page">
             <div className="auth-card">
-                <h1>Create Account</h1>
-                <p className="auth-subtitle">Register as an Intern. A Supervisor will activate your internship before you can sign in.</p>
+                <h1>Create an Intern account</h1>
+                <p className="auth-subtitle">A Supervisor must activate your internship before you can log in.</p>
                 <form onSubmit={handleRegister} noValidate>
                     <div className="name-row">
                         <div className="form-group">
-                            <label htmlFor="firstName">First Name</label>
-                            <input id="firstName" type="text" autoComplete="given-name" required
+                            <label htmlFor="firstName">First name</label>
+                            <input id="firstName" name="firstName" type="text" autoComplete="given-name" required
                                 value={firstName} onChange={(event) => setFirstName(event.target.value)}
                                 aria-invalid={Boolean(fieldErrors.firstName)} aria-describedby={fieldErrors.firstName ? "firstName-error" : undefined} />
                             {fieldErrors.firstName && <p id="firstName-error" className="field-error">{fieldErrors.firstName}</p>}
                         </div>
                         <div className="form-group">
-                            <label htmlFor="lastName">Last Name</label>
-                            <input id="lastName" type="text" autoComplete="family-name" required
+                            <label htmlFor="lastName">Last name</label>
+                            <input id="lastName" name="lastName" type="text" autoComplete="family-name" required
                                 value={lastName} onChange={(event) => setLastName(event.target.value)}
                                 aria-invalid={Boolean(fieldErrors.lastName)} aria-describedby={fieldErrors.lastName ? "lastName-error" : undefined} />
                             {fieldErrors.lastName && <p id="lastName-error" className="field-error">{fieldErrors.lastName}</p>}
@@ -80,14 +80,14 @@ function Register() {
                     </div>
                     <div className="form-group">
                         <label htmlFor="email">Email</label>
-                        <input id="email" type="email" autoComplete="email" required
+                        <input id="email" name="email" type="email" autoComplete="email" required
                             value={email} onChange={(event) => setEmail(event.target.value)}
                             aria-invalid={Boolean(fieldErrors.email)} aria-describedby={fieldErrors.email ? "email-error" : undefined} />
                         {fieldErrors.email && <p id="email-error" className="field-error">{fieldErrors.email}</p>}
                     </div>
                     <div className="form-group">
                         <label htmlFor="password">Password</label>
-                        <input id="password" type="password" autoComplete="new-password" required
+                        <input id="password" name="password" type="password" autoComplete="new-password" required
                             value={password} onChange={(event) => setPassword(event.target.value)}
                             aria-invalid={Boolean(fieldErrors.password)} aria-describedby={fieldErrors.password ? "password-error" : undefined} />
                         {fieldErrors.password && <p id="password-error" className="field-error">{fieldErrors.password}</p>}
@@ -96,7 +96,7 @@ function Register() {
                     {Object.keys(fieldErrors).length > 0 && !error &&
                         <p className="error-message" role="alert">Check the highlighted fields.</p>}
                     <button type="submit" className="auth-button" disabled={isSubmitting}>
-                        {isSubmitting ? "Creating account..." : "Create Account"}
+                        {isSubmitting ? "Creating account…" : "Create account"}
                     </button>
                 </form>
                 <p className="auth-switch">Already have an account? <Link to="/login">Log in</Link></p>

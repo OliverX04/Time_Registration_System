@@ -164,11 +164,11 @@ function InternManagementPanel() {
 
     return (
         <section className="intern-management">
-            <h2>Manage Interns</h2>
+            <h1>Interns</h1>
 
             <div className="intern-list-controls">
                 <label>
-                    <span>Search interns</span>
+                    <span>Search Interns</span>
                     <input
                         type="search"
                         value={search}
@@ -299,9 +299,11 @@ function InternManagementPanel() {
                                                 <span>{intern.email}</span>
                                             </th>
                                             <td>
+                                                <span className="intern-mobile-label">Projects</span>
                                                 <InternProjects intern={intern} projects={projects} busy={busy} onChange={handleProjectAssignment} />
                                             </td>
                                             <td>
+                                                <span className="intern-mobile-label">Status</span>
                                                 <span className={statusClassName(getInternStatus(intern))}>
                                                     {statusLabel(getInternStatus(intern), intern.lastOutcome)}
                                                 </span>
@@ -309,8 +311,8 @@ function InternManagementPanel() {
                                                     <div>{formatDate(intern.lastEndedAt)}</div>
                                                 )}
                                             </td>
-                                            <td>
-                                                {Boolean(intern.isEnabled) && <button type="button" className="intern-button activate-button" disabled={busy} onClick={() => setScheduleIntern(intern)}>Schedule</button>}
+                                            <td className="intern-actions">
+                                                {Boolean(intern.isEnabled) && <button type="button" className="intern-dialog-cancel" disabled={busy} onClick={() => setScheduleIntern(intern)}>Expected hours</button>}
                                                 {intern.internshipId ? (
                                                     <button type="button" className="intern-button deactivate-button" disabled={busy} onClick={() => handleDeactivate(intern)}>
                                                         End internship

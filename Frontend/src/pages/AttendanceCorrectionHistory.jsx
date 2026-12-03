@@ -26,9 +26,9 @@ export default function AttendanceCorrectionHistory({ supervisor = false }) {
         <AppLayout>
             <div className="auth-card dashboard-card attendance-history-card">
                 <Link className="attendance-history-link" to={supervisor ? "/supervisor-dashboard/attendance" : "/intern-dashboard/attendance-history"}>
-                    ← Back to {supervisor ? "Attendance" : "Attendance History"}
+                    ← Back to {supervisor ? "Attendance" : "Attendance history"}
                 </Link>
-                <h1>Correction request history</h1>
+                <h1>Reviewed requests</h1>
                 {error && <p className="error-message" role="alert">{error}</p>}
                 {!requests && !error && <p role="status">Loading correction history…</p>}
                 {requests?.length === 0 && <p>No reviewed requests yet.</p>}

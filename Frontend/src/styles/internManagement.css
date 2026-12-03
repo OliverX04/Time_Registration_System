@@ -128,12 +128,28 @@
 }
 
 .intern-management {
-    margin-top: 24px;
     text-align: left;
 }
 
-.intern-management h2 {
-    margin-bottom: 8px;
+.intern-management h1 {
+    margin-bottom: 20px;
+}
+
+.intern-mobile-label {
+    display: none;
+}
+
+.intern-actions button {
+    margin: 3px 6px 3px 0;
+}
+
+.intern-table {
+    overflow-wrap: anywhere;
+}
+
+.intern-project-controls select {
+    min-width: 0;
+    width: 14rem;
 }
 
 .intern-management>p {
@@ -314,23 +330,10 @@
 }
 
 .intern-awaiting {
-    color: #d97706;
+    color: #92400e;
     font-weight: 600;
 }
 
-/* Same size for both buttons */
-.intern-button {
-    border: none;
-    border-radius: 6px;
-    padding: 10px 16px;
-    color: white;
-    font-weight: 600;
-    cursor: pointer;
-    margin-top: 0;
-    width: auto;
-    min-height: 34px;
-    text-align: center;
-}
 .intern-project-list {
     display: grid;
     gap: 6px;
@@ -374,6 +377,49 @@
     margin-top: 0;
 }
 
+@media (max-width: 1050px) {
+    .intern-table-wrap {
+        border: 0;
+    }
+
+    .intern-table, .intern-table tbody, .intern-table tbody tr,
+    .intern-table tbody th, .intern-table tbody td {
+        display: block;
+        min-width: 0;
+        border: 0;
+    }
+
+    .intern-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .intern-table tbody tr {
+        margin-bottom: 12px;
+        padding: 8px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+    }
+
+    .intern-table tbody th, .intern-table tbody td {
+        padding: 7px;
+    }
+
+    .intern-mobile-label {
+        display: block;
+        margin-bottom: 5px;
+        color: #475569;
+        font-weight: 600;
+    }
+
+    .intern-table button, .intern-table select {
+        min-height: 44px;
+    }
+}
+
 @media (max-width: 760px) {
     .intern-list-controls {
         align-items: stretch;
@@ -383,6 +429,7 @@
     .intern-list-controls input,
     .intern-list-controls select {
         box-sizing: border-box;
+        min-width: 0;
         width: 100%;
     }
 

@@ -1,0 +1,104 @@
+.attendance-reports {
+    max-width: 980px;
+    color: #1f2937;
+}
+
+.report-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 36px;
+}
+
+.report-columns fieldset {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    margin: 0;
+}
+
+.report-columns .form-group {
+    gap: 6px;
+    font-weight: 600;
+    min-width: 0;
+}
+
+.report-columns input {
+    min-width: 0;
+}
+
+.report-check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    cursor: pointer;
+}
+
+.report-check input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+}
+
+.report-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.report-days .report-check {
+    flex-direction: column-reverse;
+    justify-content: center;
+    padding: 6px 0;
+}
+
+.report-columns li {
+    overflow-wrap: anywhere;
+}
+
+.report-dates {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 16px;
+}
+
+.report-dates label {
+    flex: 1 1 160px;
+}
+
+.report-notice, .report-preview, .report-columns .report-skip {
+    padding: 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #f8fafc;
+    margin-bottom: 16px;
+}
+
+.report-notice {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+}
+
+.report-skip legend {
+    font-weight: 600;
+}
+
+.report-preview p:first-child {
+    margin-top: 0;
+}
+
+.report-preview button, .report-skip button {
+    margin: 12px 0 0;
+}
+
+@media (max-width: 950px) {
+    .report-columns {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+}
+
+@media (max-width: 440px) {
+    .report-days {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}

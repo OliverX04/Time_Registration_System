@@ -51,6 +51,14 @@ CREATE TABLE IF NOT EXISTS report_schedule (
     FOREIGN KEY (configured_by_user_id) REFERENCES user_account(id)
 );
 
+CREATE TABLE IF NOT EXISTS report_delivery (
+    report_date TEXT NOT NULL,
+    supervisor_id TEXT NOT NULL,
+    attempted_at TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'sent', 'failed')),
+    PRIMARY KEY (report_date, supervisor_id)
+);
+
 CREATE TABLE IF NOT EXISTS project (
     id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
     created_by_user_id TEXT NOT NULL,

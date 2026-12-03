@@ -39,10 +39,9 @@ export function saveReportSettings(userId, settings) {
     return null
 }
 
-export function previewReport(date) {
-    const settings = getReportSettings()
+export function previewReport(date, settings = getReportSettings(), now = new Date()) {
     const cutoff = copenhagenTimestamp(date, settings.cutoff)
-    const beforeCutoff = Date.now() < Date.parse(cutoff)
+    const beforeCutoff = now.getTime() < Date.parse(cutoff)
     const weekday = new Date(date).getUTCDay() || 7
     const skip = settings.skips.find(range => range.from <= date && date <= range.to)
     if (skip) return { missing: [], skipReason: skip.reason || "This date is skipped.", beforeCutoff }

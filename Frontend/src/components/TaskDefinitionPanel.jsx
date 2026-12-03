@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import TaskTimeCorrectionForm from "./TaskTimeCorrectionForm.jsx"
+import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import { getInterns } from "../services/internshipService.js"
 import {
     createProjectTask,
@@ -21,6 +22,14 @@ import {
 } from "../services/taskTimeService.js"
 import "../styles/taskTime.css"
 
+function getWorkspace(isSupervisor) {
+    return Promise.all([
+        getProjects(),
+        isSupervisor ? getInterns() : [],
+        isSupervisor ? getManagedTaskAssignments() : getTaskTimeAssignments()
+    ])
+}
+
 function TaskDefinitionPanel({ user }) {
     const userRole = user?.role
     const isSupervisor = userRole === "SUPERVISOR"
@@ -28,6 +37,8 @@ function TaskDefinitionPanel({ user }) {
     const requestedProject = filters.get("project")
     const [projects, setProjects] = useState([])
     const [tasks, setTasks] = useState([])
+    const [createdTaskId, setCreatedTaskId] = useState("")
+    const createdRow = useRef(null)
     const [loadingTasks, setLoadingTasks] = useState(false)
     const [interns, setInterns] = useState([])
     const [assignments, setAssignments] = useState([])
@@ -43,14 +54,16 @@ function TaskDefinitionPanel({ user }) {
     const [createDescription, setCreateDescription] = useState("")
     const [editTitle, setEditTitle] = useState("")
     const [editDescription, setEditDescription] = useState("")
-    const [noteDrafts, setNoteDrafts] = useState({})
-    const [startedAt, setStartedAt] = useState(() => toLocalInputValue(new Date(Date.now() - 60 * 60 * 1000)))
-    const [endedAt, setEndedAt] = useState(() => toLocalInputValue(new Date()))
+    const [drafts, setDrafts] = useState({})
     const [isLoading, setIsLoading] = useState(true)
     const [busyAction, setBusyAction] = useState("")
+    const [refreshFailed, setRefreshFailed] = useState(false)
     const [error, setError] = useState("")
     const [success, setSuccess] = useState("")
-    const selectedProject = requestedProject ? projects.find((project) => project.id === requestedProject) : projects[0]
+    const [defaultProjectId, setDefaultProjectId] = useState("")
+    const selectedProject = requestedProject
+        ? projects.find((project) => project.id === requestedProject)
+        : projects.find((project) => project.id === defaultProjectId) ?? projects[0]
     const selectedProjectId = selectedProject?.id || ""
     const isAssignmentFilterActive = userRole === "INTERN" && filters.get("assigned") === "1"
     const visibleTasks = tasks.filter((task) => task.projectId === selectedProjectId
@@ -67,19 +80,13 @@ function TaskDefinitionPanel({ user }) {
             setIsLoading(true)
 
             try {
-                const [loadedProjects, loadedInterns, loadedAssignments] = await Promise.all([
-                    getProjects(),
-                    isSupervisor ? getInterns() : Promise.resolve([]),
-                    isSupervisor ? getManagedTaskAssignments() : getTaskTimeAssignments()
-                ])
+                const [loadedProjects, loadedInterns, loadedAssignments] = await getWorkspace(isSupervisor)
 
                 if (cancelled) return
                 setProjects(loadedProjects)
+                setDefaultProjectId(loadedProjects[0]?.id ?? "")
                 setInterns(loadedInterns)
                 setAssignments(loadedAssignments)
-                setNoteDrafts(Object.fromEntries(
-                    loadedAssignments.map((assignment) => [assignment.taskId, assignment.internNote || ""])
-                ))
             } catch (err) {
                 if (!cancelled) setError(err.message)
             } finally {
@@ -106,7 +113,10 @@ function TaskDefinitionPanel({ user }) {
             setShowCreateForm(false)
             setCreateTitle("")
             setCreateDescription("")
-            if (!selectedProjectId) return
+            if (!selectedProjectId) {
+                setLoadingTasks(false)
+                return
+            }
 
             try {
                 setLoadingTasks(true)
@@ -122,6 +132,36 @@ function TaskDefinitionPanel({ user }) {
         loadTasks()
         return () => { cancelled = true }
     }, [selectedProjectId])
+
+    useEffect(() => {
+        if (createdTaskId) createdRow.current?.focus()
+    }, [createdTaskId])
+
+    // Ignore reads started before a project switch or a local save.
+    const refreshId = useRef(0)
+    useEffect(() => {
+        return () => { refreshId.current += 1 }
+    }, [selectedProjectId, busyAction])
+
+    useAutoRefresh(async () => {
+        const id = ++refreshId.current
+        try {
+            const [nextProjects, nextInterns, nextAssignments] = await getWorkspace(isSupervisor)
+            if (id !== refreshId.current) return
+            const stillAvailable = nextProjects.some((project) => project.id === selectedProjectId)
+            const nextTasks = stillAvailable ? await getProjectTasks(selectedProjectId) : []
+            if (id !== refreshId.current) return
+            setProjects(nextProjects)
+            setDefaultProjectId(stillAvailable ? selectedProjectId : nextProjects[0]?.id ?? "")
+            setInterns(nextInterns)
+            setAssignments(nextAssignments)
+            setTasks(nextTasks)
+        } catch {
+            if (id === refreshId.current) setRefreshFailed(true)
+            return
+        }
+        setRefreshFailed(false)
+    }, !isLoading && !loadingTasks && !busyAction)
 
     async function handleToggleTaskHistory(task, refresh = false) {
         if (historyTaskId === task.id && !refresh) {
@@ -157,12 +197,13 @@ function TaskDefinitionPanel({ user }) {
             ? await getManagedTaskAssignments()
             : await getTaskTimeAssignments()
         setAssignments(loadedAssignments)
+    }
 
-        if (!isSupervisor) {
-            setNoteDrafts(Object.fromEntries(
-                loadedAssignments.map((assignment) => [assignment.taskId, assignment.internNote || ""])
-            ))
-        }
+    function updateDraft(assignmentId, changes) {
+        setDrafts((current) => ({
+            ...current,
+            [assignmentId]: { ...current[assignmentId], ...changes }
+        }))
     }
 
     function clearMessages() {
@@ -187,7 +228,13 @@ function TaskDefinitionPanel({ user }) {
             setCreateTitle("")
             setCreateDescription("")
             setShowCreateForm(false)
-            setSuccess("Task created.")
+            if (isAssignmentFilterActive) {
+                const next = new URLSearchParams(filters)
+                next.delete("assigned")
+                setFilters(next, { replace: true })
+            }
+            setCreatedTaskId(task.id)
+            setSuccess(isSupervisor ? "Task created." : "Task created. Join the task to record time.")
         } catch (err) {
             setError(err.message)
         } finally {
@@ -290,14 +337,15 @@ function TaskDefinitionPanel({ user }) {
         }
     }
 
-    async function handleSaveNote(task, assignment) {
+    async function handleSaveNote(assignment) {
         if (busyAction) return
         clearMessages()
         setBusyAction(`note-${assignment.id}`)
 
         try {
-            await updateTaskNote(assignment.id, noteDrafts[task.id] || "")
-            await refreshAssignments()
+            const saved = await updateTaskNote(assignment.id, drafts[assignment.id]?.note ?? assignment.internNote ?? "")
+            setAssignments((current) => current.map((item) => item.id === saved.id ? saved : item))
+            updateDraft(assignment.id, { note: undefined })
             setSuccess("Your task note was saved.")
         } catch (err) {
             setError(err.message)
@@ -311,8 +359,9 @@ function TaskDefinitionPanel({ user }) {
         if (busyAction) return
         clearMessages()
 
-        const start = Date.parse(startedAt)
-        const end = Date.parse(endedAt)
+        const draft = drafts[assignment.id]
+        const start = Date.parse(draft?.startedAt)
+        const end = Date.parse(draft?.endedAt)
         if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
             setError("Choose a valid time range. End must be after start.")
             return
@@ -322,6 +371,7 @@ function TaskDefinitionPanel({ user }) {
 
         try {
             await createTaskTimeEntry(assignment.id, new Date(start).toISOString(), new Date(end).toISOString())
+            updateDraft(assignment.id, { startedAt: "", endedAt: "" })
             setSuccess("Task time saved.")
         } catch (err) {
             setError(Object.values(err.fieldErrors ?? {}).join(" ") || err.message)
@@ -372,6 +422,7 @@ function TaskDefinitionPanel({ user }) {
             </div>
 
             {error && <p className="error-message" role="alert">{error}</p>}
+            {refreshFailed && <p role="status">Could not refresh tasks. Retrying automatically.</p>}
             {success && <p className="success-message" role="status">{success}</p>}
 
             {!selectedProject ? (
@@ -412,7 +463,7 @@ function TaskDefinitionPanel({ user }) {
 
                     {loadingTasks ? <p className="task-helper" role="status">Loading tasks…</p> : visibleTasks.length === 0 ? (
                         <p className="task-empty task-list-empty">
-                            {isAssignmentFilterActive ? "You have no assigned tasks in this project." : "No tasks in this project yet."}
+                            {isAssignmentFilterActive ? "No assigned tasks here. Clear My assigned tasks to see tasks you can join." : "No tasks in this project yet."}
                         </p>
                     ) : (
                         <ul className="task-workspace-list">
@@ -423,7 +474,8 @@ function TaskDefinitionPanel({ user }) {
                                 const creatorName = [task.createdByFirstName, task.createdByLastName].filter(Boolean).join(" ")
 
                                 return (
-                                    <li className="task-workspace-row" key={task.id}>
+                                    <li className="task-workspace-row" key={task.id}
+                                        ref={task.id === createdTaskId ? createdRow : null} tabIndex={-1}>
                                         {editingTaskId === task.id ? (
                                             <form className="task-inline-form" onSubmit={(event) => handleEditTask(event, task)}>
                                                 <TaskFields
@@ -503,12 +555,8 @@ function TaskDefinitionPanel({ user }) {
                                                         task={task}
                                                         assignment={ownAssignment}
                                                         busyAction={busyAction}
-                                                        note={noteDrafts[task.id] || ""}
-                                                        setNote={(note) => setNoteDrafts((current) => ({ ...current, [task.id]: note }))}
-                                                        startedAt={startedAt}
-                                                        endedAt={endedAt}
-                                                        setStartedAt={setStartedAt}
-                                                        setEndedAt={setEndedAt}
+                                                        draft={drafts[ownAssignment.id] ?? {}}
+                                                        onDraftChange={(changes) => updateDraft(ownAssignment.id, changes)}
                                                         onLeave={handleLeaveTask}
                                                         onSaveNote={handleSaveNote}
                                                         onRegisterTime={handleRegisterTime}
@@ -735,12 +783,8 @@ function InternTaskManager({
     task,
     assignment,
     busyAction,
-    note,
-    setNote,
-    startedAt,
-    endedAt,
-    setStartedAt,
-    setEndedAt,
+    draft,
+    onDraftChange,
     onLeave,
     onSaveNote,
     onRegisterTime
@@ -750,19 +794,22 @@ function InternTaskManager({
             <div className="task-note-editor">
                 <div className="form-group">
                     <label htmlFor={`note-${task.id}`}>My note</label>
-                    <textarea id={`note-${task.id}`} value={note} disabled={Boolean(busyAction)} onChange={(event) => setNote(event.target.value)} rows="4" maxLength="2000" />
+                    <textarea id={`note-${task.id}`} value={draft.note ?? assignment.internNote ?? ""} disabled={Boolean(busyAction)}
+                        onChange={(event) => onDraftChange({ note: event.target.value })} rows="4" maxLength="2000" />
                 </div>
-                <button className="project-action" type="button" disabled={Boolean(busyAction)} onClick={() => onSaveNote(task, assignment)}>Save note</button>
+                <button className="project-action" type="button" disabled={Boolean(busyAction)} onClick={() => onSaveNote(assignment)}>Save note</button>
             </div>
 
             <form className="task-time-inline" onSubmit={(event) => onRegisterTime(event, assignment)}>
                 <div className="form-group">
                     <label htmlFor={`start-${task.id}`}>Start</label>
-                    <input id={`start-${task.id}`} type="datetime-local" value={startedAt} disabled={Boolean(busyAction)} onChange={(event) => setStartedAt(event.target.value)} />
+                    <input id={`start-${task.id}`} type="datetime-local" value={draft.startedAt ?? ""} required disabled={Boolean(busyAction)}
+                        onChange={(event) => onDraftChange({ startedAt: event.target.value })} />
                 </div>
                 <div className="form-group">
                     <label htmlFor={`end-${task.id}`}>End</label>
-                    <input id={`end-${task.id}`} type="datetime-local" value={endedAt} disabled={Boolean(busyAction)} onChange={(event) => setEndedAt(event.target.value)} />
+                    <input id={`end-${task.id}`} type="datetime-local" value={draft.endedAt ?? ""} required disabled={Boolean(busyAction)}
+                        onChange={(event) => onDraftChange({ endedAt: event.target.value })} />
                 </div>
                 <button className="project-action project-action-primary" type="submit" disabled={Boolean(busyAction)}>Save time</button>
             </form>
@@ -780,11 +827,6 @@ function InternTaskManager({
 
 function compareTasks(first, second) {
     return first.title.localeCompare(second.title)
-}
-
-function toLocalInputValue(date) {
-    const localTime = new Date(date.getTime() - date.getTimezoneOffset() * 60 * 1000)
-    return localTime.toISOString().slice(0, 16)
 }
 
 function formatRole(role) {

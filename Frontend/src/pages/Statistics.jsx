@@ -23,7 +23,7 @@ function Statistics() {
     const [filterAttempt, setFilterAttempt] = useState(0)
     const [appliedFilters, setAppliedFilters] = useState(emptyFilters)
     const filtersPending = Boolean(statistics) && Object.keys(emptyFilters).some((key) =>
-        (filters[key] || "") !== (statistics.filters[key] || "")
+        (filters[key] || "") !== (appliedFilters[key] || "")
     )
     const hasAppliedDateRange = Boolean(statistics?.filters.startDate || statistics?.filters.endDate)
 
@@ -76,7 +76,7 @@ function Statistics() {
     }
 
     function drillDown(changes) {
-        const selectedFilters = { ...emptyFilters, ...statistics.filters, ...changes }
+        const selectedFilters = { ...appliedFilters, ...changes }
         setFilters(selectedFilters)
         loadStatistics(selectedFilters)
         window.scrollTo({ top: 0, behavior: "smooth" })
@@ -136,6 +136,9 @@ function Statistics() {
                     </button>
                 </form>
 
+                {!isSupervisor && statistics?.filters.projectId && (
+                    <p className="statistics-note">Showing task time for {statistics.byProject[0]?.name || "one project"}. Use Clear to show all projects.</p>
+                )}
                 {statistics?.filters.taskId && <p className="statistics-note">Task filter active. Use Clear to show all tasks.</p>}
 
                 {filtersPending && (
@@ -159,7 +162,7 @@ function Statistics() {
                                 ? "For the selected date range."
                                 : `${statistics.progress.endedDate
                                     ? "From the start of the internship through its end date."
-                                    : "From the start of the internship through today."} Project filters do not change this progress.`}</p>
+                                    : "From the start of the internship through today."}${statistics.filters.projectId ? " Project filters do not change this progress." : ""}`}</p>
                             {!hasAppliedDateRange && (statistics.progress.endedDate
                                 ? <p>Internship ended: {formatDate(statistics.progress.endedDate)}</p>
                                 : statistics.progress.targetEndDate && <p>100th working day: {formatDate(statistics.progress.targetEndDate)}</p>)}
@@ -233,7 +236,7 @@ function Statistics() {
                                 </section>
                             </>
                         )}
-                        <p className="statistics-note">Only completed entries are included. Periods use your local time zone ({statistics.timeZone}).</p>
+                        <p className="statistics-note">Only completed entries are included. Time zone: {statistics.timeZone}.</p>
                     </>
                 )}
             </div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
+import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import { archiveProject, createProject, getProjects, getProjectTasks, updateProject } from "../services/projectService.js"
 import "../styles/projects.css"
 
@@ -8,6 +9,9 @@ function ProjectManagementPanel() {
     const [includeArchived, setIncludeArchived] = useState(false)
     const [isLoading, setIsLoading] = useState(true)
     const [isBusy, setIsBusy] = useState(false)
+    const [version, setVersion] = useState(0)
+    const [listError, setListError] = useState("")
+    useAutoRefresh(() => setVersion((value) => value + 1), !isBusy)
     const [error, setError] = useState("")
     const [success, setSuccess] = useState("")
     const [isFormOpen, setIsFormOpen] = useState(false)
@@ -23,26 +27,28 @@ function ProjectManagementPanel() {
     const [tasks, setTasks] = useState([])
 
     useEffect(() => {
-        if (archiveCandidate) archiveHeading.current?.focus()
-    }, [archiveCandidate])
+        archiveHeading.current?.focus()
+    }, [archiveCandidate?.id])
 
     useEffect(() => {
+        if (isBusy) return
         let cancelled = false
         async function loadProjects() {
-            setIsLoading(true)
-            setError("")
             try {
                 const loadedProjects = await getProjects(includeArchived)
-                if (!cancelled) setProjects(loadedProjects)
+                if (!cancelled) {
+                    setProjects(loadedProjects)
+                    setListError("")
+                }
             } catch (err) {
-                if (!cancelled) setError(err.message)
+                if (!cancelled) setListError(err.message)
             } finally {
                 if (!cancelled) setIsLoading(false)
             }
         }
         loadProjects()
         return () => { cancelled = true }
-    }, [includeArchived])
+    }, [includeArchived, version, isBusy])
 
     function closeForm() {
         setIsFormOpen(false)
@@ -141,12 +147,15 @@ function ProjectManagementPanel() {
                     <input type="checkbox" checked={includeArchived} disabled={isBusy}
                         onChange={(event) => {
                             setIncludeArchived(event.target.checked)
+                            setIsLoading(true)
+                            setError("")
                             setViewedProject(null)
                         }} />
                     Show archived projects
                 </label>
                 <button className="project-action project-action-primary" disabled={isBusy || isLoading} onClick={() => openForm()}>New project</button>
             </div>
+            {listError && <p className="error-message" role="alert">{listError}</p>}
             {error && <p className="error-message" role="alert">{error}</p>}
             {success && <p className="success-message" role="status">{success}</p>}
             {isLoading ? <p className="task-helper">Loading projects...</p> : (

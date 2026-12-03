@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { NavLink, useLocation, useNavigate } from "react-router-dom"
+import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import { attendanceQueueChanged, getAttendanceDecisionSummaries } from "../services/attendanceService.js"
 import { attendanceDecisionsSeen, unseenAttendanceDecisions } from "../services/attendanceDecisions.js"
 import { getSupervisorSummary } from "../services/internshipService.js"
@@ -20,6 +21,7 @@ function AppLayout({ children }) {
     const supervisorId = isSupervisor ? user.id : null
     const [summary, setSummary] = useState({ counts: null, error: "" })
     const [summaryVersion, setSummaryVersion] = useState(0)
+    useAutoRefresh(() => setSummaryVersion((version) => version + 1))
     const pendingCount = summary.counts?.pendingCorrections
     const homePath = isSupervisor
         ? "/supervisor-dashboard"
@@ -29,17 +31,15 @@ function AppLayout({ children }) {
         if (!internId) return
         let active = true
         let requests = []
-        let latestLoad = 0
 
         function updateCount() {
             setDecisionCount(unseenAttendanceDecisions(requests, internId).length)
         }
 
         async function loadDecisions() {
-            const load = ++latestLoad
             try {
                 const result = await getAttendanceDecisionSummaries()
-                if (!active || load !== latestLoad) return
+                if (!active) return
                 requests = result.requests
                 updateCount()
             } catch {
@@ -48,16 +48,14 @@ function AppLayout({ children }) {
         }
 
         loadDecisions()
-        window.addEventListener("focus", loadDecisions)
         window.addEventListener(attendanceDecisionsSeen, updateCount)
         window.addEventListener("storage", updateCount)
         return () => {
             active = false
-            window.removeEventListener("focus", loadDecisions)
             window.removeEventListener(attendanceDecisionsSeen, updateCount)
             window.removeEventListener("storage", updateCount)
         }
-    }, [internId, pathname])
+    }, [internId, pathname, summaryVersion])
 
     useEffect(() => {
         if (!supervisorId) return
@@ -66,7 +64,6 @@ function AppLayout({ children }) {
 
         async function loadSummary() {
             const load = ++latestLoad
-            setSummary({ counts: null, error: "" })
             try {
                 const counts = await getSupervisorSummary()
                 if (active && load === latestLoad) setSummary({ counts, error: "" })
@@ -76,11 +73,9 @@ function AppLayout({ children }) {
         }
 
         loadSummary()
-        window.addEventListener("focus", loadSummary)
         window.addEventListener(attendanceQueueChanged, loadSummary)
         return () => {
             active = false
-            window.removeEventListener("focus", loadSummary)
             window.removeEventListener(attendanceQueueChanged, loadSummary)
         }
     }, [supervisorId, pathname, summaryVersion])

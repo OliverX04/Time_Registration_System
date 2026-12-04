@@ -12,6 +12,12 @@ The server validates the chosen copy and saves a **Before restore** snapshot of 
 
 To remove a snapshot, open the restore point list, select the trash icon beside the snapshot, and confirm deletion. Deleting a snapshot removes that restore point and prevents the scheduler from recreating the same run.
 
+## Load a database file
+
+In **Database backups → Load database**, choose a standalone SQLite backup from your device and select **Load database**. The file must have a compatible Time Registration System schema, contain an enabled Supervisor, and be 32 MB or smaller. Use a snapshot from **Back up now** when copying a database that runs in WAL mode.
+
+Loading replaces the current database, including accounts. The server saves a **Before restore** snapshot and signs everyone out after a successful load. Sign in with an account from the loaded file. To undo, sign in as a Supervisor in the loaded database and restore the **Before restore** snapshot.
+
 ## Automatic backups
 
 In **Database backups**, select **Daily** or **Weekly**, set the time and choose a weekday for weekly backups. Times use `Europe/Copenhagen`. The default is daily at 02:00. A saved schedule takes effect at its next scheduled time and remains active after a restore.

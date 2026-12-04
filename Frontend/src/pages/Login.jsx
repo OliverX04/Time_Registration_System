@@ -54,7 +54,9 @@ function Login() {
 
                 {state?.databaseRestored && (
                     <p className="success-message" role="status">
-                        Database restored. Log in with your credentials from the selected backup.
+                        {state.databaseRestored === "file"
+                            ? "Database loaded. Log in with your credentials from the loaded file."
+                            : "Database restored. Log in with your credentials from the selected backup."}
                     </p>
                 )}
 

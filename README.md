@@ -4,6 +4,8 @@ VIA internship time registration project. The frontend uses React and Vite. The 
 
 ## Run on Windows
 
+For the Windows demo, extract the ZIP, open [START-HERE.html](START-HERE.html) in a browser and follow the instructions for `Setup.cmd`. The manual steps below cover development and custom settings.
+
 Tested with Node.js 24.13.0 and npm 11.6.2 on Windows x64. Install Node.js first, then open PowerShell in the repository folder.
 
 ### 1. Prepare the backend

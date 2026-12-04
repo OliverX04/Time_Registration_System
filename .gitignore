@@ -9,3 +9,5 @@ Backend/**/*.sqlite
 Frontend/dist/
 
 *.log
+
+/Mailpit/

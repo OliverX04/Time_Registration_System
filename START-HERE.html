@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time Registration System | Windows demo</title>
+<style>
+  body { max-width: 44rem; margin: 2rem auto; padding: 0 1rem; font: 17px/1.5 "Segoe UI", sans-serif; color: #192a38 }
+  h1, h2 { line-height: 1.2; margin-bottom: .5rem }
+  h2 { font-size: 1.25em; margin-top: 1.5rem }
+  a { color: #075c86 }
+  li { margin: .45rem 0 }
+  code { overflow-wrap: anywhere; background: #eef3f6; padding: .1em .2em }
+  pre { white-space: pre-wrap; background: #eef3f6; padding: .7em }
+  @page { size: A4; margin: 18mm }
+  @media print {
+    body { margin: 0; padding: 0; max-width: none; font-size: 11pt }
+    section { break-before: page }
+  }
+</style>
+<h1>Time Registration System</h1>
+<p>Choose one Windows PC to host the demo. Everyone else opens a link in their browser. Use sample records and disposable passwords on a trusted network. The demo uses unencrypted HTTP.</p>
+
+<h2>1. Prepare the host PC</h2>
+<ol>
+  <li>Connect to the internet. Install <a href="https://nodejs.org/en/download">Node.js 24 for Windows</a> using the x64 installer on an Intel or AMD PC. Keep the default options, including npm. Skip this step if Node 24 and npm are already installed.</li>
+  <li>Right-click the project ZIP, select <b>Extract All</b> and choose a local folder you can write to. Keep it outside OneDrive and other synced folders. Open the extracted folder containing <b>Setup.cmd</b>, <b>Backend</b> and <b>Frontend</b>.</li>
+</ol>
+
+<h2>2. Run setup once</h2>
+<ol>
+  <li>Double-click <b>Setup.cmd</b>. Allow a few minutes for the downloads. Setup installs the project libraries, builds the website and prepares the SQLite database.</li>
+  <li>For network access, choose <b>Y</b> if friends will connect or <b>N</b> for this PC only.</li>
+  <li>For Mailpit, choose <b>Y</b> to demonstrate email using a local inbox (see below), or <b>N</b> to leave email off.</li>
+  <li>Enter the first Supervisor’s name, email and password. Nothing appears while you type the password. Press Enter and type it again to confirm. Keep the server window open when the browser launches. Sign in with the details you just entered.</li>
+</ol>
+<p>Setup keeps an existing <code>Backend\.env</code> and an existing Supervisor account, so you may skip some prompts on later runs.</p>
+
+<h2>3. Try it with a friend</h2>
+<ol>
+  <li>Connect both devices to the same trusted network. Find the link printed beside your active Wi-Fi or Ethernet connection in the server window.</li>
+  <li>Open a link such as <code>http://192.168.1.25:3100</code> on both devices. Replace the example IP with the host’s address. Only the host can use <a href="http://127.0.0.1:3100">http://127.0.0.1:3100</a> to reach this copy.</li>
+  <li>Ask your friend to select <b>Create an Intern account</b>. As Supervisor, open <b>Interns</b>, select <b>Activate</b>, check the start date and confirm. The Intern can now sign in.</li>
+  <li>Create a project under <b>Projects</b>. Return to <b>Interns</b>, select the project for your friend and choose <b>Add project</b>. Try checking in and working on a task.</li>
+  <li>For another Supervisor, use <b>Invite Supervisor</b> while visiting the shared address. Send the generated link privately so they can choose their own password.</li>
+</ol>
+
+<section>
+<h2>Stopping and starting again</h2>
+<p>Press <b>Ctrl + C</b> in the server window to stop it. Confirm if prompted. Closing the browser alone leaves the server running. After a restart, double-click <b>Start application.cmd</b> in the same folder. This demo has no automatic startup. Keep the PC awake while others use it.</p>
+<p>The default database is <code>Backend\data\database.sqlite</code>. Keep your installation folder and back up any records you need. A fresh extraction uses a separate database. Never share the configured folder, which contains private settings and accounts.</p>
+
+<h2>Optional email demonstration</h2>
+<p>Mailpit catches messages on the host PC. No email reaches a real recipient. The Windows demo ZIP includes Mailpit.</p>
+<ol>
+  <li>If you downloaded the source directly from GitHub, get the Windows AMD64 ZIP from the <a href="https://github.com/axllent/mailpit/releases">Mailpit releases</a> for an Intel or AMD PC. Extract <b>mailpit.exe</b> into a folder named <b>Mailpit</b> beside <b>Setup.cmd</b>.</li>
+  <li>Double-click <b>Start Mailpit.cmd</b> and keep this second window open. Repeat this step each time you want to demonstrate email after restarting the PC.</li>
+  <li>With Mailpit selected in setup, sign in as Supervisor. Open <b>Attendance reports</b> and choose <b>Send test email</b>. Check the <a href="http://127.0.0.1:8025">local inbox at http://127.0.0.1:8025</a>.</li>
+  <li>For automatic reports, enable the schedule on that page, choose the days and cut-off, and save. Keep both programs running. The scheduled report needs an active Intern who missed the cut-off. Use the test button for an immediate delivery check.</li>
+</ol>
+
+<h2>If something goes wrong</h2>
+<p><b>Setup stopped.</b> Read the last message. Check that Node 24 and npm are installed and that the PC is online. Close the window and run setup again.</p>
+<p><b>Only the host can connect.</b> Check the address and network. Some school networks block communication between devices. Ask IT whether the app is allowed through the firewall on that network. You can also demonstrate both roles on the host using a private browser window for the Intern.</p>
+<p><b>Need different settings?</b> Stop the server. Open <code>Backend\.env</code> in Notepad. Set <code>HOST=127.0.0.1</code> for local access or <code>HOST=0.0.0.0</code> for network access. Set <code>MAIL_MODE=mailpit</code> or <code>MAIL_MODE=off</code>. If port 3100 is busy, set <code>PORT=3101</code> and use that port in the app links. Save and restart the application.</p>
+</section>
+</html>

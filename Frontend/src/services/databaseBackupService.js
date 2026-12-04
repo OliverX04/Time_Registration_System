@@ -39,6 +39,14 @@ export async function restoreDatabaseBackup(id) {
     })
 }
 
+export async function uploadDatabaseFile(file) {
+    await request("/load", {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: file
+    })
+}
+
 export async function deleteDatabaseBackup(id) {
     await request(`/${encodeURIComponent(id)}`, { method: "DELETE" })
 }

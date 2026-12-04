@@ -122,12 +122,59 @@ export function deleteBackup(id) {
 export function restoreBackup(id) {
     const source = findBackupFile(id)
     if (!source) return false
+    restoreDatabaseFile(source)
+    return true
+}
 
+export class InvalidDatabaseFile extends Error {}
+
+export function loadDatabaseFile(contents) {
+    if (!Buffer.isBuffer(contents) || contents.length < 100 ||
+        contents.toString("ascii", 0, 16) !== "SQLite format 3\0") {
+        throw new InvalidDatabaseFile("Choose a valid SQLite database file.")
+    }
+    if (contents[18] !== 1 || contents[19] !== 1) {
+        throw new InvalidDatabaseFile("Choose a standalone SQLite backup made with Back up now.")
+    }
+
+    const scratch = reserveDirectory(path.dirname(databasePath))
+    try {
+        const source = path.join(scratch, "upload.sqlite")
+        fs.writeFileSync(source, contents, { flag: "wx", mode: 0o600 })
+        restoreDatabaseFile(source, true)
+    } finally {
+        fs.rmSync(scratch, { recursive: true, force: true })
+    }
+}
+
+function readSchema(connection) {
+    return connection.prepare(`
+        SELECT type, name, replace(sql, char(13), '') AS sql FROM sqlite_schema ORDER BY type, name
+    `).all()
+}
+
+function validateUploadedDatabase(backup) {
+    const expected = openDatabase(":memory:")
+    try {
+        const schema = JSON.stringify(readSchema(backup))
+        if (schema !== JSON.stringify(readSchema(expected)) && schema !== JSON.stringify(readSchema(db))) {
+            throw new InvalidDatabaseFile("Choose a backup compatible with this version of Time Registration System.")
+        }
+        if (!hasEnabledSupervisor(backup)) {
+            throw new InvalidDatabaseFile("The database file must contain an enabled Supervisor account.")
+        }
+    } finally {
+        expected.close()
+    }
+}
+
+function restoreDatabaseFile(source, uploaded = false) {
     const scratch = reserveDirectory(path.dirname(databasePath))
     try {
         const candidate = path.join(scratch, "restore.sqlite")
         const backup = new Database(source, { readonly: true, fileMustExist: true })
         try {
+            if (uploaded) validateUploadedDatabase(backup)
             backup.prepare("VACUUM INTO ?").run(candidate)
         } finally {
             backup.close()
@@ -138,7 +185,7 @@ export function restoreBackup(id) {
             const integrity = restored.pragma("integrity_check", { simple: true })
             const violations = restored.pragma("foreign_key_check")
             if (integrity !== "ok" || violations.length || !hasEnabledSupervisor(restored)) {
-                throw new Error("The snapshot failed validation.")
+                throw new InvalidDatabaseFile("The database file failed validation.")
             }
             restored.prepare("INSERT OR REPLACE INTO session_revision (singleton, value) VALUES (1, ?)").run(randomUUID())
             restored.prepare("DELETE FROM supervisor_invitation WHERE used_at IS NULL").run()
@@ -158,7 +205,6 @@ export function restoreBackup(id) {
         const previous = `before-restore-${timestamp}-${randomUUID()}.sqlite`
         saveSnapshot(previous)
         replaceDatabase(candidate, path.join(directory, previous))
-        return true
     } finally {
         fs.rmSync(scratch, { recursive: true, force: true })
     }

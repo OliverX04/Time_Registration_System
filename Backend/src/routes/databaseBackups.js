@@ -1,12 +1,12 @@
 import express from "express"
 import db from "../database/db.js"
-import { createManualBackup, deleteBackup, getBackupSchedule, listBackups, restoreBackup, setBackupSchedule } from "../database/backups.js"
+import { createManualBackup, deleteBackup, getBackupSchedule, InvalidDatabaseFile, listBackups, loadDatabaseFile, restoreBackup, setBackupSchedule } from "../database/backups.js"
 import { hasPendingDatabaseWork } from "../database/pendingWork.js"
 import { requireAuth } from "../security/requireAuth.js"
 
 export const databaseBackupsRouter = express.Router()
 
-databaseBackupsRouter.use(requireAuth, (req, res, next) => {
+function requireSupervisor(req, res, next) {
     const supervisor = db.prepare(
         "SELECT 1 FROM user_account WHERE id = ? AND role = 'SUPERVISOR' AND is_enabled = 1"
     ).get(req.user.id)
@@ -15,7 +15,9 @@ databaseBackupsRouter.use(requireAuth, (req, res, next) => {
     }
     res.set("Cache-Control", "no-store")
     next()
-})
+}
+
+databaseBackupsRouter.use(requireAuth, requireSupervisor)
 
 databaseBackupsRouter.get("/", (req, res) => {
     res.send({ backups: listBackups(), schedule: getBackupSchedule() })
@@ -52,5 +54,27 @@ databaseBackupsRouter.post("/restore", (req, res) => {
     } catch (error) {
         console.error("Database restore failed:", error)
         res.status(500).send({ error: "Unable to restore the selected backup." })
+    }
+})
+
+const databaseUpload = express.raw({ type: "application/octet-stream", limit: "32mb", inflate: false })
+
+// Recheck authorization after reading the file in case another restore completed during upload.
+databaseBackupsRouter.post("/load", databaseUpload, requireAuth, requireSupervisor, (req, res) => {
+    if (hasPendingDatabaseWork()) {
+        return res.status(409).send({ error: "The database is busy. Try loading the file again in a moment." })
+    }
+    try {
+        loadDatabaseFile(req.body)
+        res.send({ message: "Database loaded. Sign in again." })
+    } catch (error) {
+        if (error instanceof InvalidDatabaseFile) {
+            return res.status(400).send({ error: error.message })
+        }
+        if (error.code === "SQLITE_NOTADB" || error.code?.startsWith("SQLITE_CORRUPT")) {
+            return res.status(400).send({ error: "The database file is damaged." })
+        }
+        console.error("Database upload failed:", error)
+        res.status(500).send({ error: "Unable to load the database file." })
     }
 })

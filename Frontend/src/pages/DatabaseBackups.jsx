@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import AppLayout from "../components/AppLayout.jsx"
 import { getToken, logoutUser } from "../services/authService.js"
-import { createDatabaseBackup, deleteDatabaseBackup, loadDatabaseBackups, restoreDatabaseBackup, saveBackupSchedule } from "../services/databaseBackupService.js"
+import { createDatabaseBackup, deleteDatabaseBackup, loadDatabaseBackups, restoreDatabaseBackup, saveBackupSchedule, uploadDatabaseFile } from "../services/databaseBackupService.js"
 import "../styles/databaseBackups.css"
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" })
@@ -17,7 +17,9 @@ export default function DatabaseBackups() {
     const [backups, setBackups] = useState([])
     const [selectedId, setSelectedId] = useState("")
     const [loading, setLoading] = useState(true)
-    const [restoring, setRestoring] = useState(false)
+    const [restoring, setRestoring] = useState("")
+    const [databaseFile, setDatabaseFile] = useState(null)
+    const [uploadError, setUploadError] = useState("")
     const [creatingBackup, setCreatingBackup] = useState(false)
     const [backupNotice, setBackupNotice] = useState("")
     const [deletingId, setDeletingId] = useState("")
@@ -91,17 +93,33 @@ export default function DatabaseBackups() {
         if (!selected || busy) return
         if (!window.confirm(`Restore ${backupLabel(selected)}? Changes made after this backup will be rolled back. Everyone will need to sign in again.`)) return
 
+        await replaceDatabase("backup", () => restoreDatabaseBackup(selectedId), setError)
+    }
+
+    async function handleLoadDatabase(event) {
+        event.preventDefault()
+        if (!databaseFile || busy) return
+        if (databaseFile.size > 32 * 1024 * 1024) {
+            setUploadError("Choose a database file of 32 MB or less.")
+            return
+        }
+        if (!window.confirm(`Load ${databaseFile.name}? This will replace the current database, including accounts. A Before restore backup will be saved. Everyone will need to sign in with credentials from the loaded database.`)) return
+
+        await replaceDatabase("file", () => uploadDatabaseFile(databaseFile), setUploadError)
+    }
+
+    async function replaceDatabase(source, sendRequest, setRequestError) {
         const token = getToken()
-        setError("")
-        setRestoring(true)
+        setRequestError("")
+        setRestoring(source)
         try {
-            await restoreDatabaseBackup(selectedId)
+            await sendRequest()
             if (getToken() === token) logoutUser()
-            navigate("/login", { replace: true, state: { databaseRestored: true } })
+            navigate("/login", { replace: true, state: { databaseRestored: source } })
         } catch (error) {
-            setError(error.message)
+            setRequestError(error.message)
         } finally {
-            setRestoring(false)
+            setRestoring("")
         }
     }
 
@@ -191,11 +209,26 @@ export default function DatabaseBackups() {
                             </ul>
                         </details>
                         <button type="submit" className="auth-button" disabled={!selected || busy}>
-                            {restoring ? "Restoring…" : "Restore database"}
+                            {restoring === "backup" ? "Restoring…" : "Restore database"}
                         </button>
                     </form>
                 )}
                 {deleteNotice && <p className="success-message" role="status">{deleteNotice}</p>}
+                <form onSubmit={handleLoadDatabase}>
+                    <h2>Load database</h2>
+                    <div className="form-group">
+                        <label htmlFor="database-file">SQLite database file</label>
+                        <input id="database-file" type="file" accept=".sqlite,.sqlite3,.db" disabled={busy}
+                            onChange={event => {
+                                setDatabaseFile(event.target.files[0] ?? null)
+                                setUploadError("")
+                            }} />
+                    </div>
+                    {uploadError && <p className="error-message" role="alert">{uploadError}</p>}
+                    <button type="submit" className="auth-button" disabled={!databaseFile || busy}>
+                        {restoring === "file" ? "Loading database…" : "Load database"}
+                    </button>
+                </form>
             </section>
         </AppLayout>
     )

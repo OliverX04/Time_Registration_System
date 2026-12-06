@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import AppLayout from "../components/AppLayout.jsx"
+import TimePicker from "../components/TimePicker.jsx"
 import { getToken, logoutUser } from "../services/authService.js"
 import { createDatabaseBackup, deleteDatabaseBackup, loadDatabaseBackups, restoreDatabaseBackup, saveBackupSchedule, uploadDatabaseFile } from "../services/databaseBackupService.js"
 import "../styles/databaseBackups.css"
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" })
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium", hourCycle: "h23" })
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 const backupTypes = { daily: "Daily backup", weekly: "Weekly backup", manual: "Manual backup", "before-restore": "Before restore" }
 
@@ -172,10 +173,10 @@ export default function DatabaseBackups() {
                             </div>
                         )}
                         <div className="form-group">
-                            <label htmlFor="backup-time">Time ({schedule.timeZone})</label>
-                            <input id="backup-time" type="time" value={schedule.time} required
+                            <span>Time ({schedule.timeZone})</span>
+                            <TimePicker label={`Backup time (${schedule.timeZone})`} value={schedule.time} required
                                 disabled={busy}
-                                onChange={event => updateSchedule("time", event.target.value)} />
+                                onChange={(value) => updateSchedule("time", value)} />
                         </div>
                         {scheduleError && <p className="error-message" role="alert">{scheduleError}</p>}
                         {scheduleNotice && <p className="success-message" role="status">{scheduleNotice}</p>}

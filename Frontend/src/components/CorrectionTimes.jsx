@@ -1,4 +1,6 @@
+import { useState } from "react"
 import { toCorrectionInput } from "../services/correctionTimes.js"
+import TimePicker from "./TimePicker.jsx"
 
 export default function CorrectionTimes({ start, end, startLabel, endLabel, disabled }) {
     return (
@@ -10,7 +12,8 @@ export default function CorrectionTimes({ start, end, startLabel, endLabel, disa
 }
 
 function CorrectionDateTime({ name, label, timestamp, disabled }) {
-    const [date, time] = toCorrectionInput(timestamp).split("T")
+    const [date, initialTime = ""] = toCorrectionInput(timestamp).split("T")
+    const [time, setTime] = useState(initialTime)
 
     return (
         <fieldset className="correction-date-time" disabled={disabled}>
@@ -19,11 +22,11 @@ function CorrectionDateTime({ name, label, timestamp, disabled }) {
                 Date
                 <input type="date" name={`${name}Date`} defaultValue={date} required />
             </label>
-            <label className="form-group">
-                Time (24h)
-                <input type="text" name={`${name}Time`} defaultValue={time} placeholder="08:30"
-                    pattern="([01]?[0-9]|2[0-3]):[0-5][0-9]" maxLength={5} required />
-            </label>
+            <div className="form-group">
+                <span>Time (24h)</span>
+                <TimePicker label={`${label} time (24h)`} name={`${name}Time`}
+                    value={time} onChange={setTime} required disabled={disabled} />
+            </div>
         </fieldset>
     )
 }

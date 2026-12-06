@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import AppLayout from "../components/AppLayout.jsx"
+import TimePicker from "../components/TimePicker.jsx"
 import { loadReportSettings, previewReport, saveReportSettings, sendTestEmail } from "../services/attendanceReportService.js"
 import "../styles/attendanceReports.css"
 
@@ -102,10 +103,11 @@ export default function AttendanceReports() {
                                         onChange={event => change({ enabled: event.target.checked })} />
                                     Enable reports for all Supervisors
                                 </label>
-                                <label className="form-group">Check-in cut-off (Danish local time)
-                                    <input type="time" required value={settings.cutoff}
-                                        onChange={event => change({ cutoff: event.target.value })} />
-                                </label>
+                                <div className="form-group">
+                                    <span>Check-in cut-off (Danish local time)</span>
+                                    <TimePicker label="Check-in cut-off (Danish local time)" required value={settings.cutoff}
+                                        onChange={(value) => change({ cutoff: value })} />
+                                </div>
                                 <fieldset>
                                     <legend>Reporting days</legend>
                                     <div className="report-days">
@@ -212,7 +214,7 @@ function DeliveryStatus({ delivery }) {
             <h2>Last scheduled report</h2>
             {!run ? <p>No scheduled email attempts yet.</p> : (
                 <div role="status">
-                    <p>{new Date(run.attemptedAt).toLocaleString()}</p>
+                    <p>{new Date(run.attemptedAt).toLocaleString(undefined, { hourCycle: "h23" })}</p>
                     <p>{run.sent} accepted by the mail server · {run.failed} failed · {run.pending} unconfirmed</p>
                 </div>
             )}

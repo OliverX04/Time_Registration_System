@@ -1,0 +1,52 @@
+import "../styles/timePicker.css"
+
+const hours = timeOptions(24)
+const minutes = timeOptions(60)
+
+function timeOptions(count) {
+    return Array.from({ length: count }, (_, index) => String(index).padStart(2, "0"))
+}
+
+export default function TimePicker({ label, name, value, onChange, required, disabled, ...accessibility }) {
+    const [hour = "", minute = ""] = value.split(":")
+
+    return (
+        <div className="time-picker" role="group" aria-label={label}>
+            <select aria-label={`${label} hours`} value={hour} required={required} disabled={disabled}
+                onChange={(event) => onChange(joinTime(event.target.value, minute))} {...accessibility}>
+                <option value="">HH</option>
+                {hours.map((option) => <option key={option} value={option}>{option}</option>)}
+            </select>
+            <span aria-hidden="true">:</span>
+            <select aria-label={`${label} minutes`} value={minute} required={required} disabled={disabled}
+                onChange={(event) => onChange(joinTime(hour, event.target.value))} {...accessibility}>
+                <option value="">MM</option>
+                {minutes.map((option) => <option key={option} value={option}>{option}</option>)}
+            </select>
+            {name && <input type="hidden" name={name} value={value} disabled={disabled} />}
+        </div>
+    )
+}
+
+function joinTime(hour, minute) {
+    return hour || minute ? `${hour}:${minute}` : ""
+}
+
+export function DateTimePicker({ id, label, value, onChange, required, disabled, autoFocus, ...accessibility }) {
+    const [date = "", time = ""] = value.split("T")
+    const needsCompleteValue = required || Boolean(date || time)
+
+    function update(date, time) {
+        onChange(date || time ? `${date}T${time}` : "")
+    }
+
+    return (
+        <div className="date-time-picker">
+            <input id={id} type="date" value={date} required={needsCompleteValue}
+                disabled={disabled} autoFocus={autoFocus} {...accessibility}
+                onChange={(event) => update(event.target.value, time)} />
+            <TimePicker label={`${label} time (24h)`} value={time} onChange={(value) => update(date, value)}
+                required={needsCompleteValue} disabled={disabled} {...accessibility} />
+        </div>
+    )
+}

@@ -4,7 +4,7 @@ import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import { attendanceQueueChanged, getAttendanceCorrectionRequests, reviewAttendanceCorrection } from "../services/attendanceService.js"
 
 export function CorrectionDetails({ request }) {
-    const timestamp = (value) => value ? new Date(value).toLocaleString() : "Open"
+    const timestamp = (value) => value ? new Date(value).toLocaleString(undefined, { hourCycle: "h23" }) : "Open"
     return (
         <>
             <p>{request.sessionId

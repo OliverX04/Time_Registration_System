@@ -121,7 +121,7 @@ function AttendancePanel() {
 
 function formatTime(timestamp) {
     const date = new Date(timestamp)
-    const time = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    const time = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
     return date.toDateString() === new Date().toDateString() ? time : `${date.toLocaleDateString()}, ${time}`
 }
 

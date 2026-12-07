@@ -159,16 +159,11 @@ function groupSessionsByDate(sessions) {
 }
 
 function formatDate(timestamp) {
-    return new Date(timestamp).toLocaleDateString([], {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        year: "numeric"
-    })
+    return new Date(timestamp).toLocaleDateString("en-GB")
 }
 
 function formatTime(timestamp) {
-    return new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    return new Date(timestamp).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
 }
 
 function formatDuration(session) {

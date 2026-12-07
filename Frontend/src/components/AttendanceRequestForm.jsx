@@ -3,7 +3,7 @@ import { submitAttendanceCorrection } from "../services/attendanceService.js"
 import CorrectionTimes from "./CorrectionTimes.jsx"
 import { readCorrectionTime } from "../services/correctionTimes.js"
 
-export default function AttendanceRequestForm({ session, internships, busy, setBusy, onCancel, onSubmitted }) {
+export default function AttendanceRequestForm({ session, internships, busy, setBusy, onEdit, onCancel, onSubmitted }) {
     const [error, setError] = useState("")
     const isMounted = useRef(false)
 
@@ -38,13 +38,13 @@ export default function AttendanceRequestForm({ session, internships, busy, setB
     }
 
     return (
-        <form className="attendance-correction-form" onSubmit={submit}>
+        <form className="attendance-correction-form" onSubmit={submit} onChange={onEdit}>
             <p>Times use your local time zone.</p>
             {!session && <label className="form-group">
                 Internship
                 <select name="internshipId" required disabled={busy}>
                     {internships.map((item) => <option key={item.id} value={item.id}>
-                        {new Date(item.startedAt).toLocaleDateString()} – {item.endedAt ? new Date(item.endedAt).toLocaleDateString() : "Active"}
+                        {new Date(item.startedAt).toLocaleDateString("en-GB")} – {item.endedAt ? new Date(item.endedAt).toLocaleDateString("en-GB") : "Active"}
                     </option>)}
                 </select>
             </label>}

@@ -1,3 +1,4 @@
+import useUnsavedChanges from "../hooks/useUnsavedChanges.js"
 import { useEffect, useState } from "react"
 import AppLayout from "../components/AppLayout.jsx"
 import AttendanceCorrectionRequests from "../components/AttendanceCorrectionRequests.jsx"
@@ -16,6 +17,9 @@ function AttendanceManagement() {
     const [search, setSearch] = useState("")
     const [attendance, setAttendance] = useState(null)
     const [form, setForm] = useState(null)
+    const [original, setOriginal] = useState(null)
+    const dirty = Boolean(form && JSON.stringify(form) !== JSON.stringify(original))
+    useUnsavedChanges(dirty)
     const [fieldErrors, setFieldErrors] = useState({})
     const [isInternsLoading, setIsInternsLoading] = useState(true)
     const [isLoading, setIsLoading] = useState(false)
@@ -72,6 +76,7 @@ function AttendanceManagement() {
     }, [selectedInternId, attendanceVersion])
 
     function changeIntern(event) {
+        if (dirty && !window.confirm("Discard the attendance changes?")) return
         setSelectedInternId(event.target.value)
         setIsLoading(Boolean(event.target.value))
         setAttendance(null)
@@ -86,13 +91,26 @@ function AttendanceManagement() {
         const internship = session
             ? attendance.internships.find((item) => item.id === session.internshipId)
             : attendance.internships.find((item) => !item.endedAt) || attendance.internships[0]
-        setForm(createForm(internship, session))
+        const initial = createForm(internship, session)
+        setOriginal(initial)
+        setForm(initial)
         setFieldErrors({})
         setError("")
         setSuccess("")
     }
 
+    function changeInternship(event) {
+        if (dirty && !window.confirm("Discard these times and switch internship?")) return
+        const internship = attendance.internships.find(item => item.id === event.target.value)
+        const initial = createForm(internship)
+        setOriginal(initial)
+        setForm(initial)
+        setFieldErrors({})
+        setError("")
+    }
+
     function reloadAttendance() {
+        if (dirty && !window.confirm("Discard the attendance changes and reload?")) return
         setIsLoading(true)
         setForm(null)
         setFieldErrors({})
@@ -235,7 +253,7 @@ function AttendanceManagement() {
                     {!form.session && attendance.internships.length > 1 && <div className="form-group">
                         <label htmlFor="attendance-internship">Internship</label>
                         <select id="attendance-internship" value={form.internshipId} disabled={isSaving}
-                            onChange={(event) => setForm(createForm(attendance.internships.find((item) => item.id === event.target.value)))}>
+                            onChange={changeInternship}>
                             {attendance.internships.map((internship) => <option key={internship.id} value={internship.id}>
                                 {formatInternship(internship)}
                             </option>)}
@@ -319,12 +337,12 @@ function readTimestamp(value, original) {
 }
 
 function formatTimestamp(timestamp) {
-    return new Date(timestamp).toLocaleString([], { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+    return new Date(timestamp).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })
 }
 
 function formatInternship(internship) {
-    const start = new Date(internship.startedAt).toLocaleDateString()
-    return internship.endedAt ? `${start} to ${new Date(internship.endedAt).toLocaleDateString()}` : `Active internship since ${start}`
+    const start = new Date(internship.startedAt).toLocaleDateString("en-GB")
+    return internship.endedAt ? `${start} to ${new Date(internship.endedAt).toLocaleDateString("en-GB")}` : `Active internship since ${start}`
 }
 
 function formatDuration(session) {

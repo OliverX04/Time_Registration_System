@@ -1,3 +1,4 @@
+import useUnsavedChanges from "../hooks/useUnsavedChanges.js"
 import { useEffect, useState } from "react"
 import AppLayout from "../components/AppLayout.jsx"
 import { loadReportSettings, previewReport, saveReportSettings, sendTestEmail } from "../services/attendanceReportService.js"
@@ -9,6 +10,8 @@ export default function AttendanceReports() {
     const [saved, setSaved] = useState(null)
     const [draft, setDraft] = useState(null)
     const settings = draft ?? saved?.settings
+    const changed = Boolean(draft && JSON.stringify(draft) !== JSON.stringify(saved?.settings))
+    useUnsavedChanges(changed)
     const [selectedDate, setSelectedDate] = useState(null)
     const date = selectedDate ?? saved?.today
     const [saving, setSaving] = useState(false)
@@ -91,10 +94,21 @@ export default function AttendanceReports() {
                 <p>List active Interns who have no check-in by the cut-off. Each Supervisor gets a separate email if anyone is missing.</p>
                 {loadError && <p role="alert" className="error-message">Could not refresh report settings. {loadError}</p>}
                 {!settings && !loadError && <p role="status">Loading report settings…</p>}
-                {saved && <DeliveryNotice delivery={saved.delivery} />}
+                {saved && <>
+                    <DeliveryNotice delivery={saved.delivery} />
+                    <details className="report-delivery">
+                        <summary>{saved.delivery.configured ? "Recipients, delivery and test email" : "Recipients and delivery"}</summary>
+                        <h2>Enabled Supervisors</h2>
+                        <ul>{saved.recipients.map(email => <li key={email}>{email}</li>)}</ul>
+                        <DeliveryStatus delivery={saved.delivery} testRecipient={saved.testRecipient} />
+                    </details>
+                </>}
                 {settings && (
                     <div className="report-columns">
-                        <form onSubmit={save}>
+                        <form onSubmit={save} onInvalidCapture={event => {
+                            const section = event.target.closest("details")
+                            if (section) section.open = true
+                        }}>
                             <h2>Report schedule</h2>
                             <fieldset disabled={saving}>
                                 <label className="report-check">
@@ -120,55 +134,54 @@ export default function AttendanceReports() {
                                         ))}
                                     </div>
                                 </fieldset>
-                                <h2>Skipped dates</h2>
-                                <p>Skip a holiday or a break for everyone. Leave the end date empty for one day.
-                                    Reports resume on the next reporting day.</p>
-                                {settings.skips.map((skip, i) => (
-                                    <fieldset className="report-skip" key={i}>
-                                        <legend>Break {i + 1}</legend>
-                                        <div className="report-dates">
-                                            <label className="form-group">From
-                                                <input type="date" required value={skip.from}
-                                                    onChange={event => changeSkip(i, { from: event.target.value })} />
+                                <details className="report-skips">
+                                    <summary>Holidays and breaks ({settings.skips.length})</summary>
+                                    <p>Skip a holiday or a break for everyone. Leave the end date empty for one day.
+                                        Reports resume on the next reporting day.</p>
+                                    {settings.skips.map((skip, i) => (
+                                        <fieldset className="report-skip" key={i}>
+                                            <legend>Break {i + 1}</legend>
+                                            <div className="report-dates">
+                                                <label className="form-group">From
+                                                    <input type="date" required value={skip.from}
+                                                        onChange={event => changeSkip(i, { from: event.target.value })} />
+                                                </label>
+                                                <label className="form-group">Through (optional)
+                                                    <input type="date" min={skip.from} value={skip.to}
+                                                        onChange={event => changeSkip(i, { to: event.target.value })} />
+                                                </label>
+                                            </div>
+                                            <label className="form-group">Reason (optional)
+                                                <input value={skip.reason} placeholder="Winter break"
+                                                    onChange={event => changeSkip(i, { reason: event.target.value })} />
                                             </label>
-                                            <label className="form-group">Through (optional)
-                                                <input type="date" min={skip.from} value={skip.to}
-                                                    onChange={event => changeSkip(i, { to: event.target.value })} />
-                                            </label>
-                                        </div>
-                                        <label className="form-group">Reason (optional)
-                                            <input value={skip.reason} placeholder="Winter break"
-                                                onChange={event => changeSkip(i, { reason: event.target.value })} />
-                                        </label>
-                                        <button type="button" className="home-retry" aria-label={`Remove break ${i + 1}`}
-                                            onClick={() => change({ skips: settings.skips.filter((_, index) => index !== i) })}>
-                                            Remove
-                                        </button>
-                                    </fieldset>
-                                ))}
-                                <button className="home-retry" type="button"
-                                    onClick={() => change({ skips: [...settings.skips, { from: "", to: "", reason: "" }] })}>
-                                    Add skipped dates
-                                </button>
+                                            <button type="button" className="home-retry" aria-label={`Remove break ${i + 1}`}
+                                                onClick={() => change({ skips: settings.skips.filter((_, index) => index !== i) })}>
+                                                Remove
+                                            </button>
+                                        </fieldset>
+                                    ))}
+                                    <button className="home-retry" type="button"
+                                        onClick={() => change({ skips: [...settings.skips, { from: "", to: "", reason: "" }] })}>
+                                        Add skipped dates
+                                    </button>
+                                </details>
                                 {error && <p role="alert" className="error-message">{error}</p>}
                                 {notice && <p role="status" className="success-message">{notice}</p>}
-                                {draft?.enabled && saved.delivery.configured && (
+                                {changed && draft?.enabled && saved.delivery.configured && (
                                     <p>If today’s cut-off has passed, saving may send today’s report immediately.</p>
                                 )}
-                                <button className="auth-button">{saving ? "Saving…" : "Save schedule"}</button>
+                                <button className="auth-button" disabled={!changed}>{saving ? "Saving…" : "Save schedule"}</button>
                             </fieldset>
                         </form>
                         <div>
                             <h2>Report preview</h2>
                             {!saved.settings.enabled && <p>The schedule is off. You can still preview a report.</p>}
-                            {draft && <p><strong>Save your changes to update the preview.</strong></p>}
+                            {changed && <p><strong>Save your changes to update the preview.</strong></p>}
                             <label className="form-group">Report date
                                 <input type="date" value={date} onChange={event => setSelectedDate(event.target.value)} />
                             </label>
                             {date && <ReportPreview date={date} saved={saved} />}
-                            <h2>Enabled Supervisors</h2>
-                            <ul>{saved.recipients.map(email => <li key={email}>{email}</li>)}</ul>
-                            <DeliveryStatus delivery={saved.delivery} testRecipient={saved.testRecipient} />
                         </div>
                     </div>
                 )}
@@ -214,7 +227,7 @@ function DeliveryStatus({ delivery, testRecipient }) {
             <h2>Last scheduled report</h2>
             {!run ? <p>No scheduled email attempts yet.</p> : (
                 <div role="status">
-                    <p>{new Date(run.attemptedAt).toLocaleString()}</p>
+                    <p>{new Date(run.attemptedAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}</p>
                     <p>{run.sent} accepted by the mail server · {run.failed} failed · {run.pending} unconfirmed</p>
                 </div>
             )}

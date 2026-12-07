@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto"
 import { existsSync, writeFileSync } from "node:fs"
-import { ask, yes, input } from "./prompts.mjs"
-import { chooseEmail, withEmailSettings } from "./emailSettings.mjs"
+import { ask, chooseHost, input } from "./prompts.mjs"
+import { withSettings } from "./settingsFile.mjs"
+import { chooseEmail } from "./emailSettings.mjs"
 import { spawnSync } from "node:child_process"
 import { validateRegistration } from "../src/validation/accounts.js"
 
@@ -10,15 +11,14 @@ async function configure() {
         console.log("Keeping the existing Backend/.env settings.")
         return
     }
-    console.log("Use test accounts on a trusted network. The demo uses HTTP.")
-    const share = await yes("Allow other devices on the local network to connect?")
+    const host = await chooseHost()
     const mail = await chooseEmail()
     const settings = [
         "JWT_SECRET=" + randomBytes(32).toString("hex"),
-        "HOST=" + (share ? "0.0.0.0" : "127.0.0.1"),
+        "HOST=" + host,
         "PORT=3100"
     ].join("\n")
-    writeFileSync(".env", withEmailSettings(settings, mail), { flag: "wx", mode: 0o600 })
+    writeFileSync(".env", withSettings(settings, mail), { flag: "wx", mode: 0o600 })
 }
 
 async function createSupervisor() {

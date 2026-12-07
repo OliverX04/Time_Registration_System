@@ -1,3 +1,4 @@
+import { getNetworkLinks } from "../services/networkLinks.js"
 import { createHash, randomBytes } from "node:crypto"
 import express from "express"
 import db from "../database/db.js"
@@ -27,6 +28,20 @@ function pendingInvitation(hash) {
           AND issuer.role = 'SUPERVISOR' AND issuer.is_enabled = 1
     `).get(hash, new Date().toISOString())
 }
+
+supervisorsRouter.get("/network-links", requireAuth, async (req, res) => {
+    res.set("Cache-Control", "no-store")
+    const supervisor = db.prepare("SELECT 1 FROM user_account WHERE id = ? AND role = 'SUPERVISOR' AND is_enabled = 1").get(req.user.id)
+    if (!supervisor) return res.sendStatus(403)
+
+    // Only the host needs adapter discovery. Other devices already have a working address.
+    if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)) {
+        return res.json({ links: [], localOnly: false })
+    }
+    const { address, port } = req.socket.server.address()
+    const localOnly = ["127.0.0.1", "::1"].includes(address)
+    res.json({ localOnly, links: localOnly ? [] : await getNetworkLinks(address, port) })
+})
 
 supervisorsRouter.post("/invitations", requireAuth, (req, res) => {
     if (typeof req.user?.id !== "string") return res.status(401).json({ error: "Unauthorized" })

@@ -185,6 +185,15 @@ test("accepting an invitation preserves an existing Intern account with the same
     assert.equal(db.prepare("SELECT role FROM user_account WHERE email = ?").pluck().get(details.email), "INTERN")
 })
 
+test("only a Supervisor can see whether this installation is local", async () => {
+    const url = baseUrl + "/supervisors/network-links"
+    assert.equal((await fetch(url)).status, 401)
+    assert.equal((await fetch(url, { headers: { Authorization: internToken } })).status, 403)
+    const response = await fetch(url, { headers: { Authorization: supervisorToken } })
+    assert.equal(response.status, 200)
+    assert.deepEqual(await response.json(), { localOnly: true, links: [] })
+})
+
 test("disabled Supervisors cannot register another Supervisor", async () => {
     db.prepare(
         "UPDATE user_account SET is_enabled = 0 WHERE email = ?"

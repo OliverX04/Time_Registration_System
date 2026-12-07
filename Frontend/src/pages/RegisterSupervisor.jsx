@@ -1,5 +1,6 @@
+import ShareLink from "../components/ShareLink.jsx"
 import AppLayout from "../components/AppLayout.jsx"
-import { useRef, useState } from "react"
+import { useState } from "react"
 import { inviteSupervisor } from "../services/supervisorService.js"
 
 function RegisterSupervisor() {
@@ -7,8 +8,6 @@ function RegisterSupervisor() {
     const [error, setError] = useState("")
     const [fieldErrors, setFieldErrors] = useState({})
     const [invitation, setInvitation] = useState(null)
-    const [copyMessage, setCopyMessage] = useState("")
-    const linkInput = useRef(null)
 
     async function handleSubmit(event) {
         event.preventDefault()
@@ -19,7 +18,6 @@ function RegisterSupervisor() {
         setError("")
         setFieldErrors({})
         setInvitation(null)
-        setCopyMessage("")
 
         const form = event.currentTarget
         const formData = new FormData(form)
@@ -31,9 +29,7 @@ function RegisterSupervisor() {
                 formData.get("email")
             )
 
-            const link = new URL("/accept-invitation", window.location.origin)
-            link.hash = result.token
-            setInvitation({ email: result.email, link: link.href, expiresAt: result.expiresAt })
+            setInvitation(result)
             form.reset()
         } catch (err) {
             setError(err.message)
@@ -43,15 +39,6 @@ function RegisterSupervisor() {
         }
     }
 
-    async function copyLink() {
-        try {
-            await navigator.clipboard.writeText(invitation.link)
-            setCopyMessage("Link copied.")
-        } catch {
-            linkInput.current?.select()
-            setCopyMessage("Link selected. Copy it using your browser or keyboard.")
-        }
-    }
     return (
         <AppLayout>
             <section className="auth-card register-supervisor-card">
@@ -60,9 +47,6 @@ function RegisterSupervisor() {
                     Create a link and share it privately. The recipient chooses their own password.
                     Creating another link for the same email replaces the previous one.
                 </p>
-                {["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname) && (
-                    <p>To share with another device, open this page using the school PC’s network address first.</p>
-                )}
                 {error && (
                     <p className="error-message" role="alert">
                         {error}
@@ -104,10 +88,7 @@ function RegisterSupervisor() {
                     <section className="form-group" aria-labelledby="invitation-heading">
                         <h2 id="invitation-heading">Invitation link</h2>
                         <p role="status">Share this link with {invitation.email}. It expires {new Date(invitation.expiresAt).toLocaleString()}.</p>
-                        <label htmlFor="invitation-link">Private setup link</label>
-                        <input id="invitation-link" ref={linkInput} type="text" readOnly value={invitation.link} />
-                        <button type="button" className="auth-button" onClick={copyLink}>Copy link</button>
-                        {copyMessage && <p role="status">{copyMessage}</p>}
+                        <ShareLink token={invitation.token} />
                     </section>
                 )}
             </section>

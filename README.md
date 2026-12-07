@@ -53,7 +53,9 @@ npm.cmd start
 
 Open `http://localhost:3100` on the host PC. Node.js serves both the website and its API. Leave `VITE_API_URL` unset for this build so the browser uses the same address for both. Set `PORT` in `Backend/.env` if the server needs a different port.
 
-To test from another device on the school network, open the PC’s network address and port, for example `http://<host-ip>:3100`. Use the shared address when creating Supervisor invitation links for another device.
+For another device, choose network access during setup. On the host PC, sign in and use **Supervisor home → Copy link**. If several networks appear, choose the one shared with the Interns. Supervisor invitations have separate private links. Test from a second device. The Windows launcher keeps the host browser on the local address.
+
+To change access later, stop the server, run `Configure network.cmd` and restart. N binds to loopback. Y listens on all IPv4 interfaces, subject to the firewall. Both allow outgoing email. Use test data over HTTP. Arrange HTTPS and a stable address with school IT before using real records.
 
 For local development, start the backend with `npm.cmd start` in `Backend`, then run `npm.cmd run dev` in `Frontend` in another terminal. Open the URL printed by Vite. Its default API address is `http://127.0.0.1:3100`. If you change the development API address or port, set `VITE_API_URL` before starting Vite.
 

@@ -440,3 +440,45 @@
         grid-template-columns: 1fr;
     }
 }
+
+.share-link {
+    margin-bottom: 0;
+}
+
+.share-link p {
+    margin: 0 0 12px;
+    color: #475569;
+    line-height: 1.5;
+}
+
+.share-link select {
+    margin-bottom: 16px;
+}
+
+.share-link-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.share-link-row input {
+    flex: 1 1 16rem;
+    min-width: 0;
+}
+
+.share-link-row .auth-button {
+    flex: 0 1 auto;
+    width: auto;
+    margin: 0;
+    padding-inline: 20px;
+}
+
+.share-link p[role="status"] {
+    margin: 8px 0 0;
+}
+
+@media (max-width: 480px) {
+    .share-link-row .auth-button {
+        width: 100%;
+    }
+}

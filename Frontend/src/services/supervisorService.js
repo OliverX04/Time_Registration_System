@@ -28,3 +28,11 @@ export function acceptSupervisorInvitation(token, password) {
 export function checkSupervisorInvitation(token) {
     return postInvitation("/check", { token })
 }
+
+export async function getNetworkLinks() {
+    const response = await fetch(`${API_URL}/supervisors/network-links`, {
+        headers: { Authorization: `Bearer ${getToken()}` }
+    })
+    if (!response.ok) throw new Error("Could not load network addresses.")
+    return response.json()
+}

@@ -1,37 +1,5 @@
-import { parse } from "dotenv"
-import { isDeepStrictEqual } from "node:util"
 import { createTransport, mailSettings } from "../src/services/mailTransport.js"
 import { ask, yes } from "./prompts.mjs"
-
-const mailKey = /^(MAIL_MODE|SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASS|SMTP_FROM)$/
-
-// Replace only email settings. Check that dotenv will read every value back exactly.
-export function withEmailSettings(original, settings) {
-    const previous = parse(original)
-    for (const key of Object.keys(previous)) {
-        if (!mailKey.test(key)) continue
-        if (/[\r\n]/.test(previous[key])) throw new Error("Check multiline email settings in Backend/.env.")
-        delete previous[key]
-    }
-    const lines = original.split(/\r?\n/).filter(line => {
-        const key = line.match(/^\s*(?:export\s+)?(\w+)\s*[=:]/)?.[1]
-        return !mailKey.test(key)
-    })
-    while (lines.at(-1) === "") lines.pop()
-    for (const [key, value] of Object.entries(settings)) {
-        const quote = value.includes("'") ? '"' : "'"
-        lines.push(key + "=" + (unquoted(value) ? value : quote + value + quote))
-    }
-    const result = [...lines, ""].join(original.includes("\r\n") ? "\r\n" : "\n")
-    if (!isDeepStrictEqual(parse(result), { ...previous, ...settings })) {
-        throw new Error("These settings cannot be saved safely. Check the format of Backend/.env.")
-    }
-    return result
-}
-
-function unquoted(value) {
-    return /^[a-zA-Z0-9@._+-]+$/.test(value)
-}
 
 async function address(label) {
     const email = (await ask(label)).trim()

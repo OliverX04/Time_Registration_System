@@ -10,7 +10,7 @@ echo Installing and building the website...
 call npm.cmd ci || goto failed
 call npm.cmd run build || goto failed
 cd ..\Backend || goto failed
-echo Set up email and the first Supervisor. Existing settings are kept. For later changes use Configure email.cmd.
+echo Set up email and the first Supervisor. Existing settings are kept. Use Configure email.cmd or Configure network.cmd for later changes.
 node windows/setup.mjs || goto failed
 call "..\Start application.cmd"
 exit /b %errorlevel%

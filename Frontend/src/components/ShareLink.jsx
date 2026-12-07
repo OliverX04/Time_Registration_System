@@ -66,7 +66,7 @@ export default function ShareLink({ token, origin }) {
                     ))}
                 </select>
             </>}
-            {token && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) && <p>This invitation opens only on this PC.</p>}
+            {token && !origin && !network?.localOnly && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) && <p>This invitation opens only on this PC.</p>}
             <label htmlFor={token ? "invitation-link" : "login-link"}>{token ? "Private setup link" : "Sign-in link"}</label>
             <div className="share-link-row">
                 <input id={token ? "invitation-link" : "login-link"} ref={input} type="text" readOnly value={url.href}

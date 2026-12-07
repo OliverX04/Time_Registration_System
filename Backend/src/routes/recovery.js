@@ -4,7 +4,7 @@ import db from "../database/db.js"
 import { trackDatabaseWork } from "../database/pendingWork.js"
 import { hashPassword } from "../security/password.js"
 import { replacePassword, validPassword } from "../security/accountPassword.js"
-import { accountOrigins, selectOrigin } from "../services/accountLinks.js"
+import { accountOrigins, isLocalOrigin, openingInstructions, selectOrigin } from "../services/accountLinks.js"
 import { sendEmail } from "../services/emailService.js"
 import { mailSettings } from "../services/mailTransport.js"
 import { validateEmail } from "../validation/accounts.js"
@@ -43,7 +43,9 @@ recoveryRouter.post("/forgot-password", trackDatabaseWork(async (req, res) => {
 
     // Respond before contacting the mail server so delivery cannot reveal account membership.
     const message = "If this address belongs to an enabled account, check your inbox for a link valid for 30 minutes."
-    res.json({ message: message + (mail.mode === "mailpit" ? " Test messages go to Mailpit on the host PC." : "") })
+    const inbox = mail.mode === "mailpit" ? " Test messages go to Mailpit." : ""
+    const local = isLocalOrigin(origin) ? " Open the link on the PC running Time Registration." : ""
+    res.json({ message: message + inbox + local })
 
     const user = db.prepare("SELECT id FROM user_account WHERE email = ? AND is_enabled = 1").get(email)
     if (!user) return
@@ -61,11 +63,11 @@ recoveryRouter.post("/forgot-password", trackDatabaseWork(async (req, res) => {
 
     try {
         await sendEmail(email, "Reset your Time Registration password", [
+            openingInstructions(origin),
             "Use this private link to choose a new password:",
             origin + "/reset-password#" + token,
             "",
             "It works once and expires in 30 minutes. Only the newest link works.",
-            "If the app runs on the school network, connect to that network first.",
             "If you did not request a password reset, ignore this email. Your password has not changed."
         ].join("\n"))
     } catch {

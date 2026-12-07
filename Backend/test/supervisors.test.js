@@ -224,6 +224,39 @@ test("invitations use the server address and keep the same private link if sendi
     assert.equal(messages.length, 1)
 })
 
+test("SMTP sends invitations and reset links when only this PC can open the app", async t => {
+    Object.assign(process.env, {
+        MAIL_MODE: "smtp", SMTP_HOST: "smtp.example.test", SMTP_PORT: "587",
+        SMTP_USER: "test", SMTP_PASS: "test", SMTP_FROM: "sender@example.test"
+    })
+    t.after(() => { process.env.MAIL_MODE = "off" })
+    const messages = []
+    t.mock.method(nodemailer, "createTransport", () => ({
+        async sendMail(message) { messages.push(message) }
+    }))
+
+    const options = await fetch(baseUrl + "/supervisors/invitation-options", {
+        headers: { Authorization: supervisorToken }
+    }).then(response => response.json())
+    assert.equal(options.mode, "smtp")
+    assert.equal(options.origins[0].url, baseUrl)
+
+    const invite = await request(invitationRoute, registration("local@example.test"), supervisorToken)
+    assert.equal(invite.body.delivery, "sent")
+    assert.ok(messages[0].text.includes(baseUrl + "/accept-invitation#" + invite.body.token))
+
+    const reset = await request("/account/forgot-password", {
+        email: "existing@example.com", origin: "https://untrusted.example"
+    })
+    assert.equal(reset.response.status, 200)
+    assert.match(reset.body.message, /PC running Time Registration/)
+    assert.ok(messages[1].text.includes(baseUrl + "/reset-password#"))
+    for (const message of messages) {
+        assert.match(message.text, /only on the PC running Time Registration/)
+        assert.doesNotMatch(message.text, /untrusted.example/)
+    }
+})
+
 test("disabled Supervisors cannot register another Supervisor", async () => {
     db.prepare(
         "UPDATE user_account SET is_enabled = 0 WHERE email = ?"

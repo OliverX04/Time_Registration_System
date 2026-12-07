@@ -54,7 +54,7 @@ supervisorsRouter.get("/network-links", requireAuth, requireSupervisor, async (r
 
 supervisorsRouter.get("/invitation-options", requireAuth, requireSupervisor, async (req, res) => {
     const { mode, options } = mailSettings()
-    const origins = options ? await accountOrigins(req.socket.server) : []
+    const origins = await accountOrigins(req.socket.server)
     res.json({ mode: options ? mode : "off", origins })
 })
 

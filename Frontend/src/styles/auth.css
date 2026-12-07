@@ -483,11 +483,33 @@
     }
 }
 
-.invitation-delivery {
-    display: flex;
-    gap: 8px;
-    align-items: baseline;
-    font-size: 15px;
+.register-supervisor-card {
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.register-supervisor-card .form-group {
+    min-width: 0;
+}
+
+.register-supervisor-card .share-link {
+    margin-bottom: 16px;
+}
+
+.invitation-fallback summary {
+    padding: 10px 0;
+    margin-bottom: 8px;
+    color: #1d4ed8;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.invitation-local {
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: #fffbeb;
+    color: #854d0e;
+    font-size: 14px;
 }
 
 .invitation-hint {

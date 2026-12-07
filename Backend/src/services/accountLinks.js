@@ -1,5 +1,4 @@
 import { getNetworkLinks } from "./networkLinks.js"
-import { mailSettings } from "./mailTransport.js"
 
 // Never construct account links from an unchecked Host header or browser-supplied URL.
 export function configuredOrigin(value = process.env.APP_BASE_URL) {
@@ -20,12 +19,22 @@ export async function accountOrigins(server) {
         return url ? [{ name: "Configured application address", url }] : []
     }
     const { address, port } = server.address()
-    const links = await getNetworkLinks(address, port)
-    if (links.length) return links.map(link => ({ name: link.name, url: new URL(link.url).origin }))
-    if (mailSettings().mode === "mailpit") {
-        return [{ name: "Test on this PC", url: "http://127.0.0.1:" + port }]
+    if (address === "127.0.0.1" || address === "::1") {
+        const host = address === "::1" ? "[::1]" : address
+        return [{ name: "This PC only", url: "http://" + host + ":" + port }]
     }
-    return []
+    const links = await getNetworkLinks(address, port)
+    return links.map(link => ({ name: link.name, url: new URL(link.url).origin }))
+}
+
+export function isLocalOrigin(origin) {
+    return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname)
+}
+
+export function openingInstructions(origin) {
+    return isLocalOrigin(origin)
+        ? "Open this link only on the PC running Time Registration. It will not work on another device."
+        : "If the app runs on the school network, connect to that network first."
 }
 
 export function selectOrigin(origins, requested) {

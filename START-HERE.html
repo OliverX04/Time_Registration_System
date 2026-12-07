@@ -84,7 +84,9 @@
   <li>On the login page, select <b>Forgot password?</b> and enter an enabled account’s email. Open the newest message and choose a password. Sign in again. The link works once for 30 minutes. Changing a password signs that account out on every device.</li>
   <li>If nothing arrives, check the mail settings and wait one minute before retrying. For privacy, the page does not confirm whether an account exists. Email must work for recovery.</li>
 </ol>
-<p>For real users, configure HTTPS and set <code>APP_BASE_URL</code> in <code>Backend\.env</code> to the trusted address everyone can open, without <code>/login</code>. Restart the app. For a same-PC Gmail test only, you can set <code>APP_BASE_URL=http://127.0.0.1:3100</code> if using port 3100. Remove this override before sharing. Without an override the server looks for a network address. Mailpit also supports local-only testing.</p>
+<p>With network sharing off, Gmail can still send invitations and password resets. Open the emailed link on the PC running the app. To use another device, run <b>Configure network.cmd</b>, enable sharing, restart and request a fresh link.</p>
+<p>If an invitation does not arrive, expand the help on the confirmation screen to copy the private link. When delivery fails, the link appears automatically. Password resets always require inbox access.</p>
+<p>For real users, configure HTTPS and set <code>APP_BASE_URL</code> in <code>Backend\.env</code> to the trusted address everyone can open, without <code>/login</code>. Restart the app. This optional setting overrides automatic address selection.</p>
 <h2>Keep your records when updating</h2>
 <ol>
   <li>Disable scheduled reports while testing. In <b>Database backups</b>, create a backup and keep a protected copy outside the installation folder. Sign out and stop the server and Mailpit.</li>

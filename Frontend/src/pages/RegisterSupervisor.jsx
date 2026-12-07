@@ -3,6 +3,11 @@ import AppLayout from "../components/AppLayout.jsx"
 import { useEffect, useState } from "react"
 import { getInvitationOptions, inviteSupervisor } from "../services/supervisorService.js"
 
+function LocalLinkNotice({ origin }) {
+    if (!origin || !["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname)) return null
+    return <p className="invitation-local">Open this link on the PC running Time Registration.</p>
+}
+
 function RegisterSupervisor() {
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState("")
@@ -11,17 +16,14 @@ function RegisterSupervisor() {
 
     const [options, setOptions] = useState(null)
     const [origin, setOrigin] = useState("")
-    const [manual, setManual] = useState(false)
-    const canSend = Boolean(options && options.mode !== "off" && origin)
-    const sendEmail = canSend && !manual
+    const sendEmail = Boolean(options && options.mode !== "off" && origin)
     const mailpit = options?.mode === "mailpit"
 
-    let hint = "Copy the private link after creating it."
+    let hint = ""
     if (options?.error) hint = "Could not check email settings. You can still create a private link."
-    else if (options?.mode === "off") hint = "Email is off. Copy the private link after creating it."
-    else if (!origin) hint = "No shared address is available for email. Create a private link or check network access."
-    else if (sendEmail && mailpit) hint = "Mailpit captures this email locally. The recipient will not receive it."
-    else if (sendEmail) hint = "The invitation will be emailed to the address above."
+    else if (options?.mode === "off") hint = "Email is off. Share the link privately after creating it."
+    else if (!origin) hint = "No address is available for email. You can still create a private link."
+    else if (mailpit) hint = "Test mode sends the invitation to Mailpit only."
 
     const action = sendEmail ? (mailpit ? "Send to Mailpit" : "Send invitation") : "Create invitation link"
 
@@ -71,26 +73,35 @@ function RegisterSupervisor() {
     }
 
     if (invitation) {
+        const delivered = ["sent", "mailpit"].includes(invitation.delivery)
         const messages = {
-            sent: "The mail server accepted the invitation. If it does not arrive, share the link privately.",
-            mailpit: "Mailpit captured the invitation locally. No external email was sent.",
-            failed: "Email delivery could not be confirmed. Share the same link privately below.",
-            unavailable: "Email was unavailable. Share the link privately below.",
-            manual: "Share the link privately with the recipient."
+            sent: "Invitation sent. Ask the recipient to check their inbox.",
+            mailpit: "The invitation is in Mailpit. It was not sent to the recipient's inbox.",
+            failed: "Email delivery could not be confirmed. Share the link privately.",
+            unavailable: "Email was unavailable. Share the link privately.",
+            manual: "Share this link privately with the recipient."
         }
+        const link = <ShareLink token={invitation.token} origin={invitation.origin} />
         return (
             <AppLayout>
                 <section className="auth-card register-supervisor-card">
-                    <h1>Invitation for {invitation.email}</h1>
+                    <h1>Supervisor invitation</h1>
+                    <p><strong>{invitation.email}</strong></p>
                     <p role="status">{messages[invitation.delivery]}</p>
+                    <LocalLinkNotice origin={invitation.origin} />
                     <p>The link works once and expires {new Date(invitation.expiresAt).toLocaleString("en-GB", {
                         dateStyle: "short", timeStyle: "short"
                     })}.</p>
-                    <ShareLink token={invitation.token} origin={invitation.origin} />
-                    <button className="auth-button" type="button" onClick={() => {
-                        setInvitation(null)
-                        setManual(false)
-                    }}>Invite another Supervisor</button>
+                    {delivered ? (
+                        <details className="invitation-fallback">
+                            <summary>{invitation.delivery === "mailpit" ? "Copy the test link" : "Didn’t receive the email?"}</summary>
+                            {invitation.delivery === "sent" && <p>Check the spam folder or share this link privately.</p>}
+                            {link}
+                        </details>
+                    ) : link}
+                    <button className="auth-button" type="button" onClick={() => setInvitation(null)}>
+                        Invite another Supervisor
+                    </button>
                 </section>
             </AppLayout>
         )
@@ -149,14 +160,8 @@ function RegisterSupervisor() {
                             </select>
                         </div>
                     )}
-                    {canSend && (
-                        <label className="invitation-delivery">
-                            <input type="checkbox" checked={manual} disabled={busy}
-                                onChange={event => setManual(event.target.checked)} />
-                            Share the link myself instead of sending email
-                        </label>
-                    )}
-                    {options && <p className="invitation-hint">{hint}</p>}
+                    {options && hint && <p className="invitation-hint">{hint}</p>}
+                    <LocalLinkNotice origin={origin} />
                     <button type="submit" className="auth-button" disabled={busy || !options}>
                         {busy ? "Creating invitation…" : action}
                     </button>

@@ -94,6 +94,10 @@ Project-management requests check the user's current account and role in the dat
 
 On **Interns**, a Supervisor can add several active projects to the same Intern. Select a project and choose **Add project**. To end one membership, use **End** beside that project and confirm. This closes the Intern's task assignments in that project and preserves their recorded hours. Their other memberships stay active. On Intern Home, each project links to its assigned tasks. Interns with several projects can also switch between them on **Tasks**.
 
+Both roles can use **Forgot password?** on the login page. Enabled accounts receive a private link valid once for 30 minutes. A replacement cancels the previous link. Wait at least one minute between requests. The page gives the same reply for unknown and disabled accounts. If no message arrives, check spam and ask the host to check outgoing mail. There is no public copy option for resets.
+
+Changing or resetting a password signs that account out on every device. Other users stay signed in. Restoring a database cancels all sessions and outstanding account links.
+
 For a permanent installation, set `APP_BASE_URL` in `Backend/.env` to the approved HTTPS address (scheme and host, optionally a port), then restart. Without it the server checks local network addresses. Mailpit can use a host-only link for testing. Do not use HTTP for real account credentials.
 
 ### Project API

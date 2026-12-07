@@ -110,6 +110,8 @@ function Login() {
                     </button>
                 </form>
 
+                <p className="auth-switch"><Link to="/forgot-password" state={{ email }}>Forgot password?</Link></p>
+
                 <p className="auth-switch">
                     Don't have an account?{" "}
                     <Link to="/register">

@@ -8,13 +8,15 @@ Select **Backup now** to save the current database immediately. The new **Manual
 2. Select a restore point and confirm **Restore database**. Changes made after that point are rolled back, including changes to accounts and passwords.
 3. Sign in again with credentials that were valid at the selected point. Check the expected projects, attendance and task-time entries.
 
-The server validates the chosen copy and saves a **Before restore** snapshot of the current database before replacing it. To undo a restore, select that snapshot after signing in again. Every successful restore invalidates existing sessions and pending Supervisor setup links. A Supervisor can issue a new invitation after signing in again.
+The server validates the chosen copy and saves a **Before restore** snapshot of the current database before replacing it. To undo a restore, select that snapshot after signing in again. Restoring or loading a database signs everyone out and cancels outstanding Supervisor invitations and password reset links. Request a fresh link if needed.
 
 To remove a snapshot, open the restore point list, select the trash icon beside the snapshot, and confirm deletion. Deleting a snapshot removes that restore point and prevents the scheduler from recreating the same run.
 
 ## Load a database file
 
 In **Database backups → Load database**, choose a standalone SQLite backup from your device and select **Load database**. The file must have a compatible Time Registration System schema, contain an enabled Supervisor, and be 32 MB or smaller. Use a snapshot from **Back up now** when copying a database that runs in WAL mode.
+
+Backups made before password recovery was added still work if the rest of the schema matches. The server adds the missing table to the restored copy.
 
 Loading replaces the current database, including accounts. The server saves a **Before restore** snapshot and signs everyone out after a successful load. Sign in with an account from the loaded file. To undo, sign in as a Supervisor in the loaded database and restore the **Before restore** snapshot.
 

@@ -2,7 +2,7 @@ export function normalizeEmail(email) {
     return email.trim().toLowerCase()
 }
 
-function validateEmail(email, fieldErrors) {
+export function validateEmail(email, fieldErrors) {
     if (typeof email !== "string") {
         fieldErrors.email = "Enter an email address."
         return ""

@@ -19,6 +19,14 @@ CREATE TABLE IF NOT EXISTS user_account (
     working_days TEXT NOT NULL DEFAULT '[1,2,3,4,5]'
 );
 
+CREATE TABLE IF NOT EXISTS account_security (
+    user_id TEXT PRIMARY KEY REFERENCES user_account(id) ON DELETE CASCADE,
+    session_version INTEGER NOT NULL DEFAULT 0,
+    reset_hash TEXT UNIQUE,
+    expires_at TEXT,
+    requested_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS supervisor_invitation (
     id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
     issued_by_user_id TEXT NOT NULL REFERENCES user_account(id),

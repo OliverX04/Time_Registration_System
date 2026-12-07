@@ -36,7 +36,7 @@ const webIndex = fileURLToPath(new URL("../../Frontend/dist/index.html", import.
 
 if (existsSync(webIndex)) {
     app.use(express.static(dirname(webIndex), { index: false }))
-    const pages = ["/", "/login", "/register", "/accept-invitation", "/change-password", "/intern-dashboard{/*page}", "/supervisor-dashboard{/*page}"]
+    const pages = ["/", "/login", "/register", "/accept-invitation", "/change-password", "/forgot-password", "/reset-password", "/intern-dashboard{/*page}", "/supervisor-dashboard{/*page}"]
     app.get(pages, (req, res, next) => {
         if (!req.accepts("html")) return next()
         res.sendFile(webIndex)

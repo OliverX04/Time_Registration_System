@@ -47,7 +47,11 @@ loginRouter.post("/", trackDatabaseWork(async (req, res) => {
 
 async function authenticateUser(email, password) {
     const user = db
-        .prepare("SELECT * FROM user_account WHERE email = ?")
+        .prepare(`
+            SELECT u.*, COALESCE(s.session_version, 0) AS session_version
+            FROM user_account u LEFT JOIN account_security s ON s.user_id = u.id
+            WHERE u.email = ?
+        `)
         .get(email)
 
     if (!user) {

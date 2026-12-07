@@ -55,6 +55,13 @@ test("Supervisors can load a compatible SQLite file and undo the replacement", a
     assert.equal(database.default.prepare("SELECT COUNT(*) FROM project").pluck().get(), 0)
     assert.equal(fs.existsSync(`${process.env.DATABASE_PATH}.backups`), false)
 
+    const older = database.openDatabase(file)
+    older.exec("DROP TABLE unrelated; DROP TABLE account_security")
+    const previousVersion = older.serialize()
+    older.exec("CREATE TABLE account_security (wrong_column TEXT)")
+    older.close()
+    assert.equal((await upload(oldToken, fs.readFileSync(file))).status, 400)
+
     assert.equal((await upload(oldToken, contents)).status, 200)
     assert.equal(database.default.prepare("SELECT name FROM project").pluck().get(), "Uploaded project")
     assert.equal((await fetch(url, { headers: { Authorization: `Bearer ${oldToken}` } })).status, 401)
@@ -70,4 +77,6 @@ test("Supervisors can load a compatible SQLite file and undo the replacement", a
     assert.equal(restore.status, 200)
     assert.equal(database.default.prepare("SELECT id FROM user_account WHERE role = 'SUPERVISOR'").pluck().get(), original.id)
     assert.equal(database.default.prepare("SELECT COUNT(*) FROM project").pluck().get(), 0)
+    assert.equal((await upload(createToken(original), previousVersion)).status, 200)
+    assert.equal(database.default.prepare("SELECT COUNT(*) FROM account_security").pluck().get(), 0)
 })

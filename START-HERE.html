@@ -77,6 +77,14 @@
 <p>The Windows ZIP includes Mailpit. Leave it closed when using Gmail. For a GitHub source download, extract <b>mailpit.exe</b> from the <a href="https://github.com/axllent/mailpit/releases">Windows AMD64 release</a> into a <b>Mailpit</b> folder beside <b>Setup.cmd</b>.</p>
 </section>
 <section>
+<h2>Try invitations and password recovery</h2>
+<p>In Mailpit mode, use sample accounts only. Anyone who can read the test inbox can open the links. Leave the inbox on the host PC.</p>
+<ol>
+  <li>Sign in and open <b>Invite Supervisor</b>. Invite a sample address. Open the message in Mailpit and use the link in a private browser window. If email is unavailable, share the invitation link privately with the intended recipient.</li>
+  <li>On the login page, select <b>Forgot password?</b> and enter an enabled account’s email. Open the newest message and choose a password. Sign in again. The link works once for 30 minutes. Changing a password signs that account out on every device.</li>
+  <li>If nothing arrives, check the mail settings and wait one minute before retrying. For privacy, the page does not confirm whether an account exists. Email must work for recovery.</li>
+</ol>
+<p>For real users, configure HTTPS and set <code>APP_BASE_URL</code> in <code>Backend\.env</code> to the trusted address everyone can open, without <code>/login</code>. Restart the app. For a same-PC Gmail test only, you can set <code>APP_BASE_URL=http://127.0.0.1:3100</code> if using port 3100. Remove this override before sharing. Without an override the server looks for a network address. Mailpit also supports local-only testing.</p>
 <h2>Keep your records when updating</h2>
 <ol>
   <li>Disable scheduled reports while testing. In <b>Database backups</b>, create a backup and keep a protected copy outside the installation folder. Sign out and stop the server and Mailpit.</li>

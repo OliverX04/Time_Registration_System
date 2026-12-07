@@ -1,6 +1,8 @@
 import { Routes, Route, Navigate } from "react-router-dom"
 import Register from "./pages/Register.jsx"
 import Login from "./pages/Login.jsx"
+import ForgotPassword from "./pages/ForgotPassword.jsx"
+import ResetPassword from "./pages/ResetPassword.jsx"
 import InternDashboard from "./pages/InternDashboard.jsx"
 import SupervisorDashboard from "./pages/SupervisorDashboard.jsx"
 import Projects from "./pages/Projects.jsx"
@@ -22,6 +24,8 @@ import "./styles/auth.css"
 function App() {
     return (
         <Routes>
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/accept-invitation" element={<AcceptSupervisorInvitation />} />
             <Route
                 path="/register"

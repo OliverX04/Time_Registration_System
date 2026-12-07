@@ -111,8 +111,10 @@ test("enabled users can change only their own password with the current password
     const legacy = db.prepare("SELECT password_hash FROM user_account WHERE id = ?").get("legacy-intern")
     assert.equal(await comparePassword("oldpass", legacy.password_hash), true)
 
+    assert.equal((await change({ currentPassword: newPassword })).status, 401)
+    const fresh = await request("/login", { email, password: newPassword })
     db.prepare("UPDATE user_account SET is_enabled = 0 WHERE email = ?").run(email)
-    assert.equal((await change({ currentPassword: newPassword, newPassword: password })).status, 403)
+    assert.equal((await change({ currentPassword: newPassword, newPassword: password }, fresh.response.headers.get("Authorization"))).status, 403)
 })
 
 test("email case and whitespace variants cannot create another account", async () => {

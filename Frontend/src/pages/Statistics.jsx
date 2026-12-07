@@ -11,6 +11,10 @@ import "../styles/statistics.css"
 
 const emptyFilters = { startDate: "", endDate: "", internId: "", projectId: "", taskId: "" }
 
+function dateRangeIsReversed({ startDate, endDate }) {
+    return Boolean(startDate && endDate && startDate > endDate)
+}
+
 function Statistics() {
     const user = getCurrentUser()
     const isSupervisor = user?.role === "SUPERVISOR"
@@ -28,15 +32,16 @@ function Statistics() {
     const [request, setRequest] = useState({ filters: emptyFilters, background: false })
     const appliedFilters = request.filters
     useAutoRefresh(() => setRequest((current) => ({ ...current, background: true })), !isLoading)
-    const filtersPending = Boolean(statistics) && Object.keys(emptyFilters).some((key) =>
-        (filters[key] || "") !== (appliedFilters[key] || "")
-    )
+    const invalidDateRange = dateRangeIsReversed(filters)
     const hasAppliedDateRange = Boolean(statistics?.filters.startDate || statistics?.filters.endDate)
 
     function loadStatistics(selectedFilters) {
+        setFilters(selectedFilters)
+        if (dateRangeIsReversed(selectedFilters)) return
+
         setIsLoading(true)
         setError("")
-        setRequest({ filters: { ...selectedFilters }, background: false })
+        setRequest({ filters: selectedFilters, background: false })
     }
 
     useEffect(() => {
@@ -70,29 +75,22 @@ function Statistics() {
     }, [isSupervisor, filterAttempt])
 
     function updateFilter(name, value) {
-        setFilters((current) => ({
-            ...current,
-            taskId: name === "projectId" ? "" : current.taskId,
+        loadStatistics({
+            ...filters,
+            taskId: name === "projectId" ? "" : filters.taskId,
             [name]: value
-        }))
-    }
-
-    function applyFilters(event) {
-        event.preventDefault()
-        loadStatistics(filters)
+        })
     }
 
     function drillDown(changes) {
         const selectedFilters = { ...appliedFilters, ...changes }
         setDateReset((current) => current + 1)
-        setFilters(selectedFilters)
         loadStatistics(selectedFilters)
         window.scrollTo({ top: 0, behavior: "smooth" })
     }
 
     function clearFilters() {
         setDateReset((current) => current + 1)
-        setFilters(emptyFilters)
         loadStatistics(emptyFilters)
     }
 
@@ -106,15 +104,19 @@ function Statistics() {
                 <div className="statistics-switches" role="group" aria-label="Statistics view">
                     {["intern", "project"].map((value) => <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)}>{value === "intern" ? (isSupervisor ? "By Intern" : "My hours") : "By project"}</button>)}
                 </div>
-                <form className="statistics-filters" onSubmit={applyFilters}>
+                <div className="statistics-filters" role="group" aria-label="Statistics filters">
                     <div className="statistics-filter-field">
                         <label htmlFor="statistics-start-date">From</label>
-                        <DateInput key={dateReset} id="statistics-start-date" value={filters.startDate}
+                        <DateInput key={dateReset} id="statistics-start-date" value={filters.startDate} showErrorOnBlur
+                            aria-invalid={invalidDateRange || undefined}
+                            aria-describedby={invalidDateRange ? "statistics-date-range-error" : undefined}
                             onChange={(value) => updateFilter("startDate", value)} />
                     </div>
                     <div className="statistics-filter-field">
                         <label htmlFor="statistics-end-date">To</label>
-                        <DateInput key={dateReset} id="statistics-end-date" value={filters.endDate}
+                        <DateInput key={dateReset} id="statistics-end-date" value={filters.endDate} showErrorOnBlur
+                            aria-invalid={invalidDateRange || undefined}
+                            aria-describedby={invalidDateRange ? "statistics-date-range-error" : undefined}
                             onChange={(value) => updateFilter("endDate", value)} />
                     </div>
                     {isSupervisor && (
@@ -143,20 +145,19 @@ function Statistics() {
                             </div>
                         </>
                     )}
-                    <button type="submit" disabled={isLoading}>Apply</button>
-                    <button type="button" className="statistics-clear-button" disabled={isLoading} onClick={clearFilters}>
+                    <button type="button" className="statistics-clear-button" onClick={clearFilters}>
                         Clear
                     </button>
-                </form>
+                </div>
 
                 {!isSupervisor && statistics?.filters.projectId && (
                     <p className="statistics-note">Showing task time for {statistics.byProject[0]?.name || "one project"}. Use Clear to show all projects.</p>
                 )}
                 {statistics?.filters.taskId && <p className="statistics-note">Task filter active. Use Clear to show all tasks.</p>}
 
-                {filtersPending && (
-                    <p className="statistics-filter-pending" role="status">
-                        Filters changed. Click Apply to refresh the period statistics.
+                {invalidDateRange && (
+                    <p id="statistics-date-range-error" className="statistics-error" role="alert">
+                        The end date must be on or after the start date.
                     </p>
                 )}
 

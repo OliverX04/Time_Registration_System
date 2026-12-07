@@ -39,3 +39,7 @@
     opacity: 0.6;
     cursor: default;
 }
+
+.date-input-error {
+    color: #b91c1c;
+}

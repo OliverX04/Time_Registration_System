@@ -74,21 +74,9 @@
     cursor: pointer;
 }
 
-.statistics-filters button:disabled {
-    opacity: 0.6;
-    cursor: wait;
-}
-
 .statistics-filters .statistics-clear-button {
     color: #334155;
     background: #e2e8f0;
-}
-
-.statistics-filter-pending {
-    margin: -12px 0 20px;
-    color: #9a3412;
-    font-size: 14px;
-    font-weight: 600;
 }
 
 .statistics-progress {

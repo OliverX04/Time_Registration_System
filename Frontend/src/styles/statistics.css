@@ -41,6 +41,8 @@
 }
 
 .statistics-filter-field {
+    min-width: 0;
+    max-width: 100%;
     display: grid;
     gap: 6px;
 }
@@ -53,6 +55,8 @@
 
 .statistics-filter-field input,
 .statistics-filter-field select {
+    min-width: 0;
+    max-width: 100%;
     min-height: 40px;
     padding: 7px 9px;
     border: 1px solid #cbd5e1;
@@ -290,6 +294,13 @@
 
 .statistics-intern-breakdown {
     grid-column: 1 / -1;
+    overflow-x: auto;
+}
+
+.statistics-intern-breakdown tbody th {
+    min-width: 10rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .statistics-empty {

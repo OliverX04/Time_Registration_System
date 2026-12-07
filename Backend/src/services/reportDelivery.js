@@ -1,39 +1,12 @@
-import nodemailer from "nodemailer"
+import { createTransport, mailSettings } from "./mailTransport.js"
 import db from "../database/db.js"
 import { copenhagenDate, copenhagenTimestamp } from "../validation/internshipDates.js"
 import { getReportSettings, previewReport } from "./attendanceReports.js"
 
-function mailSettings() {
-    const { MAIL_MODE, SMTP_HOST, SMTP_USER, SMTP_PASS, SMTP_FROM } = process.env
-    if (MAIL_MODE === "mailpit") {
-        return {
-            mode: "mailpit",
-            from: "attendance@example.test",
-            options: { host: "127.0.0.1", port: 1025, ignoreTLS: true }
-        }
-    }
-    if (MAIL_MODE !== "smtp") return { mode: "off" }
-
-    const port = Number(process.env.SMTP_PORT || 587)
-    if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS || !SMTP_FROM || !Number.isInteger(port) || port < 1 || port > 65535) {
-        return { mode: "smtp" }
-    }
-    return {
-        mode: "smtp",
-        from: SMTP_FROM,
-        options: {
-            host: SMTP_HOST, port, secure: port === 465, requireTLS: true,
-            auth: { user: SMTP_USER, pass: SMTP_PASS }
-        }
-    }
-}
-
 async function sendEmail(to, subject, text) {
     const { options, from } = mailSettings()
     if (!options) throw new Error("Email is not configured.")
-    const transport = nodemailer.createTransport({
-        ...options, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 30000
-    })
+    const transport = createTransport(options)
     await transport.sendMail({
         from: { name: "Time Registration", address: from },
         to: { name: "", address: to },

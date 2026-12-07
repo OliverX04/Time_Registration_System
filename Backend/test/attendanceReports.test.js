@@ -52,8 +52,9 @@ test("Supervisors can preview missing check-ins, including before enabling repor
         return response.json()
     }
 
-    const { settings, recipients } = await request()
+    const { settings, recipients, testRecipient } = await request()
     assert.deepEqual(recipients, ["sam@example.com"])
+    assert.equal(testRecipient, "sam@example.com")
     assert.equal(settings.enabled, false)
     assert.deepEqual((await request("/preview?date=2026-06-08")).missing, [{ firstName: "Jo", lastName: "D" }])
     assert.deepEqual((await request("/preview?date=2026-06-09")).missing, [])

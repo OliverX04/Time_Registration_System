@@ -6,6 +6,16 @@ VIA internship time registration project. The frontend uses React and Vite. The 
 
 For the Windows demo, extract the ZIP, open [START-HERE.html](START-HERE.html) in a browser and follow the instructions for `Setup.cmd`. The manual steps below cover development and custom settings.
 
+### Email on Windows
+
+On first setup, select Off (default), Mailpit, Gmail or custom SMTP. To change the sender later, disable scheduled reports in **Attendance reports**, stop the server, run `Configure email.cmd` and restart with `Start application.cmd`. An enabled schedule can send to every enabled Supervisor on startup.
+
+For Gmail, enable 2-Step Verification and generate a separate [App Password](https://myaccount.google.com/apppasswords). Keep your normal Google password unchanged. Setup verifies SMTP login without sending mail. To check delivery, use **Send test email** and check the signed-in Supervisor’s inbox. For a personal test, use a fresh local installation with only your own test account. Revoke the temporary App Password afterwards.
+
+SMTP credentials are stored locally in `Backend/.env`. Keep this file private. Distribute a clean source archive and never zip an installed copy.
+
+### Manual setup
+
 Tested with Node.js 24.13.0 and npm 11.6.2 on Windows x64. Install Node.js first, then open PowerShell in the repository folder.
 
 ### 1. Prepare the backend

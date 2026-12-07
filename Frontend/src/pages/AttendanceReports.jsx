@@ -166,7 +166,7 @@ export default function AttendanceReports() {
                             {date && <ReportPreview date={date} saved={saved} />}
                             <h2>Enabled Supervisors</h2>
                             <ul>{saved.recipients.map(email => <li key={email}>{email}</li>)}</ul>
-                            <DeliveryStatus delivery={saved.delivery} />
+                            <DeliveryStatus delivery={saved.delivery} testRecipient={saved.testRecipient} />
                         </div>
                     </div>
                 )}
@@ -187,7 +187,7 @@ function DeliveryNotice({ delivery }) {
         : <p className="report-notice"><strong>External email.</strong> Reports go to the Supervisors’ email addresses.</p>
 }
 
-function DeliveryStatus({ delivery }) {
+function DeliveryStatus({ delivery, testRecipient }) {
     const [sending, setSending] = useState(false)
     const [message, setMessage] = useState("")
     const [error, setError] = useState("")
@@ -217,10 +217,16 @@ function DeliveryStatus({ delivery }) {
                 </div>
             )}
             {delivery.configured && <>
+                <h2>Test email</h2>
+                <p className="report-test-recipient">
+                    {delivery.mode === "mailpit"
+                        ? <>Mailpit will capture a message addressed to <strong>{testRecipient}</strong> locally.</>
+                        : <>The test goes only to <strong>{testRecipient}</strong>.</>}
+                    {" "}It contains no attendance data.
+                </p>
                 <button type="button" className="home-retry" onClick={testEmail} disabled={sending}>
                     {sending ? "Sending…" : "Send test email"}
                 </button>
-                <p>Only your address is used. The test contains no attendance data.</p>
                 {message && <p role="status" className="success-message">{message}</p>}
                 {error && <p role="alert" className="error-message">{error}</p>}
             </>}

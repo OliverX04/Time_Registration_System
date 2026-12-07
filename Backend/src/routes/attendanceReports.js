@@ -19,7 +19,13 @@ attendanceReportsRouter.use(requireAuth, (req, res, next) => {
 
 function reportPage(req, res) {
     const recipients = getRecipients().map(row => row.email)
-    res.send({ settings: getReportSettings(), recipients, today: copenhagenDate(new Date()), delivery: deliveryStatus() })
+    res.send({
+        settings: getReportSettings(),
+        recipients,
+        testRecipient: req.supervisorEmail,
+        today: copenhagenDate(new Date()),
+        delivery: deliveryStatus()
+    })
 }
 
 attendanceReportsRouter.get("/", reportPage)
@@ -29,7 +35,10 @@ attendanceReportsRouter.post("/test", async (req, res) => {
     if (!configured) return res.status(503).send({ error: "Check the mail settings on the server." })
     try {
         await sendTestEmail(req.supervisorEmail)
-        res.send({ message: mode === "mailpit" ? "Test email sent to the local Mailpit inbox." : "The mail server accepted your test email." })
+        res.send({ message: mode === "mailpit"
+            ? "Mailpit captured the test email. Open the local Mailpit inbox on the server PC."
+            : "The mail server accepted the test email. Check your inbox and spam folder to confirm delivery."
+        })
     } catch {
         res.status(502).send({ error: mode === "mailpit"
             ? "Could not send the test email. Check that Mailpit is running."

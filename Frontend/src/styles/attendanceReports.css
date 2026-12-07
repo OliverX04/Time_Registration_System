@@ -51,7 +51,7 @@
     padding: 6px 0;
 }
 
-.report-columns li {
+.report-columns li, .report-test-recipient {
     overflow-wrap: anywhere;
 }
 

@@ -1,42 +1,9 @@
 import { randomBytes } from "node:crypto"
 import { existsSync, writeFileSync } from "node:fs"
-import { createInterface } from "node:readline"
-import { Writable } from "node:stream"
+import { ask, yes, input } from "./prompts.mjs"
+import { chooseEmail, withEmailSettings } from "./emailSettings.mjs"
 import { spawnSync } from "node:child_process"
 import { validateRegistration } from "../src/validation/accounts.js"
-
-// Keep password input out of the console, command history and configuration file.
-let hidden = false
-const output = new Writable({
-    write(chunk, encoding, done) {
-        if (!hidden) process.stdout.write(chunk)
-        done()
-    }
-})
-const input = createInterface({
-    input: process.stdin, output, terminal: Boolean(process.stdin.isTTY), historySize: 0
-})
-input.on("SIGINT", () => input.close())
-const lines = input[Symbol.asyncIterator]()
-
-async function ask(label, password = false) {
-    process.stdout.write(label + " ")
-    hidden = password
-    const line = await lines.next()
-    hidden = false
-    if (password) console.log()
-    if (line.done) throw new Error("Setup cancelled.")
-    return line.value
-}
-
-async function yes(label) {
-    while (true) {
-        const answer = (await ask(label + " [y/N]")).trim().toLowerCase()
-        if (["y", "yes"].includes(answer)) return true
-        if (["", "n", "no"].includes(answer)) return false
-        console.log("Enter y or n.")
-    }
-}
 
 async function configure() {
     if (existsSync(".env")) {
@@ -45,15 +12,13 @@ async function configure() {
     }
     console.log("Use test accounts on a trusted network. The demo uses HTTP.")
     const share = await yes("Allow other devices on the local network to connect?")
-    const mail = await yes("Use Mailpit for local test emails?")
-    writeFileSync(".env", [
+    const mail = await chooseEmail()
+    const settings = [
         "JWT_SECRET=" + randomBytes(32).toString("hex"),
         "HOST=" + (share ? "0.0.0.0" : "127.0.0.1"),
-        "PORT=3100",
-        "MAIL_MODE=" + (mail ? "mailpit" : "off"),
-        ""
-    ].join("\n"), { flag: "wx" })
-    if (mail) console.log("Run Start Mailpit.cmd separately before testing email.")
+        "PORT=3100"
+    ].join("\n")
+    writeFileSync(".env", withEmailSettings(settings, mail), { flag: "wx", mode: 0o600 })
 }
 
 async function createSupervisor() {

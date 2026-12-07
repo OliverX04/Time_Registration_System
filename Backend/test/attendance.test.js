@@ -89,7 +89,19 @@ test("missing attendance requests are private and only approval creates a record
     db.prepare("UPDATE attendance_session SET checked_out_at = ? WHERE id = ?")
         .run("2026-10-02T12:00:00.000Z", sessions[0].id)
     assert.equal((await review(edit.body.id, "APPROVED")).status, 409)
-    assert.equal((await review(edit.body.id, "REJECTED")).status, 200)
+    const reject = rejectionReason => request("POST", `${queue}/${edit.body.id}/review`, supervisorToken, {
+        decision: "REJECTED", rejectionReason
+    })
+    assert.equal((await reject("x".repeat(301))).status, 400)
+    assert.equal((await reject(123)).status, 400)
+    const reason = "Please check the departure time."
+    assert.equal((await reject("  " + reason + "  ")).status, 200)
+    const history = (await request("GET", "/attendance/history")).body.requests
+    assert.equal(history.find(item => item.id === edit.body.id).rejectionReason, reason)
+    assert.equal(history.find(item => item.id === id).rejectionReason, null)
+    const reviewed = (await request("GET", queue + "?reviewed=true", supervisorToken)).body.requests
+    assert.equal(reviewed.find(item => item.id === edit.body.id).rejectionReason, reason)
+    assert.deepEqual((await request("GET", "/attendance/history", otherToken)).body.requests, [])
     assert.equal((await request("GET", "/attendance/history")).body.sessions[0].checkedOutAt, "2026-10-02T12:00:00.000Z")
     db.prepare("DELETE FROM attendance_session WHERE id = ?").run(sessions[0].id)
 })

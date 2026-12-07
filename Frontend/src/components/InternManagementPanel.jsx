@@ -22,11 +22,11 @@ function InternManagementPanel() {
     const [projects, setProjects] = useState([])
     const [message, setMessage] = useState("")
     const feedback = useRef(null)
-    const showActivationResult = useRef(false)
+    const showResult = useRef(false)
     useEffect(() => {
-        if (message && showActivationResult.current) {
-            feedback.current?.scrollIntoView({ block: "nearest" })
-            showActivationResult.current = false
+        if (message && showResult.current) {
+            feedback.current?.focus()
+            showResult.current = false
         }
     }, [message])
     const [search, setSearch] = useState("")
@@ -145,7 +145,7 @@ function InternManagementPanel() {
         try {
             const { notification } = await activateIntern(activationCandidate.id, activationStartDate)
             window.dispatchEvent(new Event(supervisorCountsChanged))
-            showActivationResult.current = true
+            showResult.current = true
             setActivationCandidate(null)
             setMessage(`${activationCandidate.firstName} ${activationCandidate.lastName} was activated. ${notification ?? ""}`)
         } catch (err) {
@@ -172,6 +172,7 @@ function InternManagementPanel() {
         try {
             await deactivateIntern(deactivationCandidate.id, deactivationOutcome)
             window.dispatchEvent(new Event(supervisorCountsChanged))
+            showResult.current = true
             setMessage(`Internship ended for ${deactivationCandidate.firstName} ${deactivationCandidate.lastName}.`)
             setDeactivationCandidate(null)
         } catch (err) {
@@ -234,7 +235,7 @@ function InternManagementPanel() {
                     {error}
                 </p>
             )}
-            {message && <p ref={feedback} className="success-message" role="status">{message}</p>}
+            {message && <p ref={feedback} tabIndex={-1} className="success-message" role="status">{message}</p>}
 
 
 
@@ -249,17 +250,13 @@ function InternManagementPanel() {
             />}
 
             {deactivationCandidate && (
-                <div className="intern-dialog-backdrop">
-                    <form
-                        className="intern-deactivation-dialog"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="intern-deactivation-title"
-                        onSubmit={confirmDeactivate}
-                    >
-                        <h3 id="intern-deactivation-title">
+                <InternDialog titleId="intern-deactivation-title" busy={busy}
+                    onCancel={() => { setDeactivationCandidate(null); setError("") }}>
+                    <form onSubmit={confirmDeactivate}>
+                        <h2 id="intern-deactivation-title">
                             End the internship for {deactivationCandidate.firstName} {deactivationCandidate.lastName}?
-                        </h3>
+                        </h2>
+                        <p>{deactivationCandidate.email}</p>
                         {deactivationCandidate.currentProjects.length > 0 && (
                             <p>This closes the Intern’s project and task assignments in <strong>{deactivationCandidate.currentProjects.map((project) => project.name).join(", ")}</strong>.</p>
                         )}
@@ -280,7 +277,7 @@ function InternManagementPanel() {
                                 type="button"
                                 className="intern-dialog-cancel"
                                 disabled={busy}
-                                onClick={() => setDeactivationCandidate(null)}
+                                onClick={() => { setDeactivationCandidate(null); setError("") }}
                             >
                                 Cancel
                             </button>
@@ -289,7 +286,7 @@ function InternManagementPanel() {
                             </button>
                         </div>
                     </form>
-                </div>
+                </InternDialog>
             )}
 
             {loading && <p role="status">Loading Interns…</p>}
@@ -419,18 +416,34 @@ function InternProjects({ intern, projects, busy, onChange }) {
     )
 }
 
-function ActivationDialog({ intern, startDate, setStartDate, busy, error, onSubmit, onCancel }) {
+function InternDialog({ titleId, busy, onCancel, children }) {
     const dialog = useRef(null)
 
     useEffect(() => {
-        dialog.current.showModal()
+        const element = dialog.current
+        const trigger = document.activeElement
+        element.showModal()
+        element.querySelector(".intern-dialog-cancel")?.focus()
+        return () => {
+            element.close()
+            trigger?.focus()
+        }
     }, [])
 
     return (
-        <dialog className="intern-activation-dialog" ref={dialog} aria-labelledby="intern-activation-title"
+        <dialog className="intern-dialog" ref={dialog} aria-labelledby={titleId}
             onCancel={(event) => { event.preventDefault(); if (!busy) onCancel() }}>
+            {children}
+        </dialog>
+    )
+}
+
+function ActivationDialog({ intern, startDate, setStartDate, busy, error, onSubmit, onCancel }) {
+    return (
+        <InternDialog titleId="intern-activation-title" busy={busy} onCancel={onCancel}>
             <form onSubmit={onSubmit}>
-                <h3 id="intern-activation-title">Activate {intern.firstName} {intern.lastName}?</h3>
+                <h2 id="intern-activation-title">Activate {intern.firstName} {intern.lastName}?</h2>
+                <p>{intern.email}</p>
                 <p>Choose the first day of their internship.</p>
                 <label htmlFor="intern-activation-start">Internship start date</label>
                 <input id="intern-activation-start" type="date" value={startDate} max={todayDate()} required disabled={busy}
@@ -445,7 +458,7 @@ function ActivationDialog({ intern, startDate, setStartDate, busy, error, onSubm
                     </button>
                 </div>
             </form>
-        </dialog>
+        </InternDialog>
     )
 }
 

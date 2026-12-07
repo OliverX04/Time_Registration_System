@@ -158,11 +158,13 @@ function validateUploadedDatabase(backup) {
     try {
         const uploaded = readSchema(backup)
         const schema = JSON.stringify(uploaded)
-        // Older backups predate password recovery. Opening the copy adds the missing table.
-        const legacy = !uploaded.some(row => row.tbl_name === "account_security")
+        // Opening an older copy creates these additive tables. If present, their schema must match.
+        const missing = ["account_security", "attendance_rejection"].filter(
+            table => !uploaded.some(row => row.tbl_name === table)
+        )
         function matches(connection) {
             const rows = readSchema(connection)
-            return schema === JSON.stringify(legacy ? rows.filter(row => row.tbl_name !== "account_security") : rows)
+            return schema === JSON.stringify(rows.filter(row => !missing.includes(row.tbl_name)))
         }
         if (!matches(expected) && !matches(db)) {
             throw new InvalidDatabaseFile("Choose a backup compatible with this version of Time Registration System.")

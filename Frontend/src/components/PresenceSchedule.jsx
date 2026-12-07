@@ -1,4 +1,5 @@
 import { useState } from "react"
+import useUnsavedChanges from "../hooks/useUnsavedChanges.js"
 import { updateInternStatisticsSettings } from "../services/internshipService.js"
 import "../styles/statistics.css"
 
@@ -12,6 +13,10 @@ export default function PresenceSchedule({ intern, onSaved, onCancel }) {
     const [workingDays, setWorkingDays] = useState(intern.workingDays ?? [1, 2, 3, 4, 5])
     const [isSavingSettings, setIsSavingSettings] = useState(false)
     const [error, setError] = useState("")
+    const dirty = Number(expectedWeeklyHours) !== (intern.expectedWeeklyHours ?? 37)
+        || workingDays.join(",") !== (intern.workingDays ?? [1, 2, 3, 4, 5]).join(",")
+    useUnsavedChanges(dirty)
+
     function toggleWorkingDay(day) {
         setWorkingDays((current) => current.includes(day) ? current.filter((value) => value !== day) : [...current, day].sort((a, b) => a - b))
     }

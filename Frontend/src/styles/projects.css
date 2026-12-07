@@ -29,7 +29,7 @@
 
 .project-action {
     padding: 10px 14px;
-    border: 1px solid #d1d5db;
+    border: 1px solid var(--border, #cbd5e1);
     border-radius: 7px;
     color: #374151;
     background: #fff;
@@ -43,13 +43,13 @@
 }
 
 .project-action:focus-visible {
-    outline: 3px solid #93c5fd;
+    outline: 3px solid var(--primary, #2055b5);
     outline-offset: 2px;
 }
 
 .project-action-primary {
-    background: #2563eb;
-    border-color: #2563eb;
+    background: var(--primary, #2055b5);
+    border-color: var(--primary, #2055b5);
     color: #fff;
 }
 
@@ -80,17 +80,17 @@
     overflow-wrap: anywhere;
 }
 
-.project-summary h3 {
+.project-summary h2 {
     display: inline;
     margin: 0 10px 0 0;
     font-size: 17px;
-    color: #1f2937;
+    color: var(--ink, #172b42);
 }
 
 .project-summary p,
 .project-history p {
     margin: 8px 0 0;
-    color: #6b7280;
+    color: var(--muted, #516379);
     font-size: 14px;
     white-space: pre-wrap;
 }

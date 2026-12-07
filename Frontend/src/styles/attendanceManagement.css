@@ -265,3 +265,17 @@
         padding: 14px;
     }
 }
+
+.attendance-request-queue textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 10px;
+    border: 1px solid var(--border, #cbd5e1);
+    border-radius: 6px;
+    font: inherit;
+    resize: vertical;
+}
+
+.attendance-correction-form p {
+    overflow-wrap: anywhere;
+}

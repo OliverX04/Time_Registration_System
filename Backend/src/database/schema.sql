@@ -152,5 +152,10 @@ CREATE TABLE IF NOT EXISTS attendance_correction_request (
     reviewed_by TEXT REFERENCES user_account(id)
 );
 
+CREATE TABLE IF NOT EXISTS attendance_rejection (
+    request_id TEXT PRIMARY KEY NOT NULL REFERENCES attendance_correction_request(id) ON DELETE CASCADE,
+    reason TEXT NOT NULL CHECK (length(reason) BETWEEN 1 AND 300)
+);
+
 CREATE UNIQUE INDEX IF NOT EXISTS one_pending_correction_per_session
 ON attendance_correction_request (session_id) WHERE status = 'PENDING' AND session_id IS NOT NULL;

@@ -24,10 +24,10 @@ export function getAttendanceCorrectionRequests(reviewed = false) {
     return attendanceRequest(`/attendance/management/correction-requests${reviewed ? "?reviewed=true" : ""}`)
 }
 
-export function reviewAttendanceCorrection(id, decision) {
+export function reviewAttendanceCorrection(id, decision, rejectionReason = "") {
     return attendanceRequest(`/attendance/management/correction-requests/${encodeURIComponent(id)}/review`, {
         method: "POST",
-        body: JSON.stringify({ decision })
+        body: JSON.stringify({ decision, rejectionReason })
     })
 }
 

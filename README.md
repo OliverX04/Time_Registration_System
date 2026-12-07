@@ -10,7 +10,7 @@ For the Windows demo, extract the ZIP, open [START-HERE.html](START-HERE.html) i
 
 On first setup, select Off (default), Mailpit, Gmail or custom SMTP. To change the sender later, disable scheduled reports in **Attendance reports**, stop the server, run `Configure email.cmd` and restart with `Start application.cmd`. An enabled schedule can send to every enabled Supervisor on startup.
 
-For Gmail, enable 2-Step Verification and generate a separate [App Password](https://myaccount.google.com/apppasswords). Keep your normal Google password unchanged. Setup verifies SMTP login without sending mail. To check delivery, use **Send test email** and check the signed-in Supervisor’s inbox. For a personal test, use a fresh local installation with only your own test account. Revoke the temporary App Password afterwards.
+For Gmail, enable 2-Step Verification and generate a separate [App Password](https://myaccount.google.com/apppasswords). Keep your normal Google password unchanged. Setup verifies SMTP login without sending mail. To check delivery, open **Attendance reports → Recipients, delivery and test email**, use **Send test email** and check the signed-in Supervisor’s inbox. For a personal test, use a fresh local installation with only your own test account. Revoke the temporary App Password afterwards.
 
 SMTP credentials are stored locally in `Backend/.env`. Keep this file private. Distribute a clean source archive and never zip an installed copy.
 
@@ -88,6 +88,14 @@ The **Attendance** badge counts corrections awaiting review. Interns see new dec
 
 To add another Supervisor, open **Invite Supervisor**, check the recipient and address, then send the invitation. Mailpit captures test invitations locally. If the invitation does not arrive, expand the help below the confirmation to copy the same private link. When email is disabled or fails, the link appears immediately. A valid invitation reserves the address against Intern registration. Creating another invitation for the same email replaces the previous one. The link works once and expires after 24 hours. The recipient chooses their own password.
 
+## Daily use
+
+- Intern Home shows completed attendance and task time separately. Select **Record time** beside a recent task to go straight to its time fields.
+- Task notes are visible to Supervisors. They save after a short pause. Wait for **Saved** or use **Retry** if saving fails. Entering times shows a duration preview. Submit the entry when the times are correct.
+- Statistics update when you change a date, filter or grouping. Project and task filters affect task hours only.
+- A Supervisor can explain a rejected attendance request. The Intern can read the reason in their reviewed requests.
+- Report and backup schedules still need confirmation. Before upgrading, keep a separate database backup and follow **Keep your records when updating** in `START-HERE.html`.
+
 ## Project management
 
 Supervisors can create, edit and archive projects from their dashboard. A project name is required and has a limit of 100 characters; the optional description has a limit of 2,000 characters. Editing changes the existing project, preserving its identity and related records.
@@ -98,7 +106,7 @@ Project-management requests check the user's current account and role in the dat
 
 On **Interns**, a Supervisor can add several active projects to the same Intern. Select a project and choose **Add project**. To end one membership, use **End** beside that project and confirm. This closes the Intern's task assignments in that project and preserves their recorded hours. Their other memberships stay active. On Intern Home, each project links to its assigned tasks. Interns with several projects can also switch between them on **Tasks**.
 
-Both roles can use **Forgot password?** on the login page. Enabled accounts receive a private link valid once for 30 minutes. A replacement cancels the previous link. Wait at least one minute between requests. The page gives the same reply for unknown and disabled accounts. If no message arrives, check spam and ask the host to check outgoing mail. There is no public copy option for resets.
+When outgoing mail is configured, both roles can use **Forgot password?** on the login page. Enabled accounts receive a private link valid once for 30 minutes. A replacement cancels the previous link. Wait at least one minute between requests. The page gives the same reply for unknown and disabled accounts. If no message arrives, check spam and ask the host to check outgoing mail. There is no public copy option for resets.
 
 Changing or resetting a password signs that account out on every device. Other users stay signed in. Restoring a database cancels all sessions and outstanding account links.
 

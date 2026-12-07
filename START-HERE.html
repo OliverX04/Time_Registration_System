@@ -68,12 +68,12 @@
   <li>Extract a fresh copy. Run <b>Setup.cmd</b>, choose <b>N</b> for network access and <b>3</b> for Gmail. Leave scheduled reports off.</li>
   <li>Enter the sender address and the generated App Password in setup. Keep your normal Google password unchanged. The server stores the App Password in <code>Backend\.env</code>. Keep this file private and out of Git.</li>
   <li>Create the first Supervisor using an inbox you control and a separate password for signing in to this application.</li>
-  <li>Sign in, open <b>Attendance reports</b> and select <b>Send test email</b>. Check that Supervisor’s inbox and spam folder. The recipient sees the sender address.</li>
+  <li>Sign in, open <b>Attendance reports</b>, expand <b>Recipients, delivery and test email</b> and select <b>Send test email</b>. Check that Supervisor’s inbox and spam folder. The recipient sees the sender address.</li>
   <li>After testing, switch email off or change senders and revoke your temporary App Password in Google. Before enabling any schedule, check the Supervisor recipient list.</li>
 </ol>
 
 <h2>Test locally with Mailpit</h2>
-<p>Choose option <b>2</b>. Double-click <b>Start Mailpit.cmd</b> and leave it running. Send a test from <b>Attendance reports</b> and open the <a href="http://127.0.0.1:8025">local inbox</a>. Messages stay on the host PC.</p>
+<p>Choose option <b>2</b>. Double-click <b>Start Mailpit.cmd</b> and leave it running. Send a test from <b>Attendance reports → Recipients, delivery and test email</b> and open the <a href="http://127.0.0.1:8025">local inbox</a>. Messages stay on the host PC.</p>
 <p>The Windows ZIP includes Mailpit. Leave it closed when using Gmail. For a GitHub source download, extract <b>mailpit.exe</b> from the <a href="https://github.com/axllent/mailpit/releases">Windows AMD64 release</a> into a <b>Mailpit</b> folder beside <b>Setup.cmd</b>.</p>
 </section>
 <section>

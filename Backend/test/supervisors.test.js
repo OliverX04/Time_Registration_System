@@ -178,13 +178,17 @@ test("reissuing an invitation replaces the old link and expired links cannot be 
     assert.equal(db.prepare("SELECT id FROM user_account WHERE email = ?").get(details.email), undefined)
 })
 
-test("accepting an invitation preserves an existing Intern account with the same email", async () => {
+test("a live invitation reserves its email until it expires", async () => {
     const details = registration("later-intern@example.com")
     const issued = await request(invitationRoute, details, supervisorToken)
     assert.equal(issued.response.status, 201)
+    assert.equal((await request("/signup", { ...details, password })).response.status, 409)
+    const token = issued.body.token
+    assert.equal((await request(invitationRoute + "/accept", { token, password: "   " })).response.status, 400)
+    assert.equal((await request(invitationRoute + "/check", { token })).response.status, 200)
+    db.prepare("UPDATE supervisor_invitation SET expires_at = ? WHERE email = ?").run("2000-01-01T00:00:00.000Z", details.email)
     assert.equal((await request("/signup", { ...details, password })).response.status, 201)
-    const result = await request(`${invitationRoute}/accept`, { token: issued.body.token, password })
-    assert.equal(result.response.status, 409)
+    assert.equal((await request(invitationRoute + "/accept", { token, password })).response.status, 410)
     assert.equal(db.prepare("SELECT role FROM user_account WHERE email = ?").pluck().get(details.email), "INTERN")
 })
 

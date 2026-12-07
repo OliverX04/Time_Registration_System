@@ -3,7 +3,8 @@ import db from "../database/db.js"
 const EXPECTED_INTERNSHIP_WORKING_DAYS = 100
 
 export function getStatistics({ internId = null, projectId = null, taskId = null, startDate = null, endDate = null, timeZone = "UTC" }) {
-    const range = createRange(startDate, endDate, timeZone)
+    const formatter = createFormatter(timeZone)
+    const range = createRange(startDate, endDate, formatter)
     const attendance = getAttendanceSessions(internId, range)
     const taskEntries = getTaskEntries(internId, projectId, taskId, range)
     const daily = new Map()
@@ -56,7 +57,7 @@ export function getStatistics({ internId = null, projectId = null, taskId = null
     const attendanceDifferenceMs = expectedPresenceDurationMs === null
         ? null
         : attendanceDurationMs - expectedPresenceDurationMs
-    const progress = getInternshipProgress(internId, internSettings, timeZone)
+    const progress = getInternshipProgress(internId, internSettings, formatter)
 
     const byDay = [...daily.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, totals]) => ({ date, ...totals }))
     const byWeek = [...weekly.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([weekStarting, totals]) => ({ weekStarting, ...totals }))
@@ -91,8 +92,8 @@ export function getStatistics({ internId = null, projectId = null, taskId = null
     }
 }
 
-function getInternshipProgress(internId, internSettings, timeZone) {
-    const range = createRange(null, null, timeZone)
+function getInternshipProgress(internId, internSettings, formatter) {
+    const range = createRange(null, null, formatter)
     const progressAttendance = getAttendanceSessions(internId, range)
     const progressInterns = new Map(internSettings.map((intern) => [intern.internId, {
         ...intern,
@@ -134,10 +135,10 @@ function getInternshipProgress(internId, internSettings, timeZone) {
         expectedToDateDurationMs: rows.reduce((total, intern) => total + intern.expectedPresenceDurationMs, 0),
         targetDurationMs: rows.reduce((total, intern) => total + intern.expectedTargetDurationMs, 0),
         targetEndDate: rows.length === 1 && rows[0].internshipPeriods.length === 1 && !rows[0].internshipPeriods[0].endedAt
-            ? getTargetEndDate(rows[0].internshipPeriods[0].startedAt, rows[0].workingDays, timeZone)
+            ? getTargetEndDate(rows[0].internshipPeriods[0].startedAt, rows[0].workingDays, formatter)
             : null,
         endedDate: rows.length === 1 && rows[0].internshipPeriods.length === 1 && rows[0].internshipPeriods[0].endedAt
-            ? localDateKey(Date.parse(rows[0].internshipPeriods[0].endedAt), timeZone)
+            ? localDateKey(Date.parse(rows[0].internshipPeriods[0].endedAt), formatter)
             : null,
         differenceDurationMs: rows.reduce((total, intern) =>
             total + intern.attendanceDurationMs - intern.expectedPresenceDurationMs, 0
@@ -151,8 +152,8 @@ function getInternshipProgress(internId, internSettings, timeZone) {
     }
 }
 
-function getTargetEndDate(startedAt, workingDays, timeZone) {
-    let date = localDateKey(Date.parse(startedAt), timeZone)
+function getTargetEndDate(startedAt, workingDays, formatter) {
+    let date = localDateKey(Date.parse(startedAt), formatter)
     let count = 0
     while (count < EXPECTED_INTERNSHIP_WORKING_DAYS) {
         const weekday = ((new Date(`${date}T00:00:00.000Z`).getUTCDay() + 6) % 7) + 1
@@ -162,14 +163,25 @@ function getTargetEndDate(startedAt, workingDays, timeZone) {
     return date
 }
 
-function createRange(startDate, endDate, timeZone) {
+function createFormatter(timeZone) {
     if (typeof timeZone !== "string" || !timeZone) throw new TypeError("Time zone is required.")
     try {
-        new Intl.DateTimeFormat("en", { timeZone }).format(new Date())
+        return new Intl.DateTimeFormat("en", {
+            timeZone,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hourCycle: "h23"
+        })
     } catch {
         throw new TypeError("Time zone is not valid.")
     }
+}
 
+function createRange(startDate, endDate, formatter) {
     const start = startDate ? parseDate(startDate) : null
     const end = endDate ? parseDate(endDate) : null
 
@@ -179,9 +191,9 @@ function createRange(startDate, endDate, timeZone) {
 
     const endExclusiveDate = end ? addCalendarDays(end, 1) : null
     return {
-        startMs: start ? localDateStart(start, timeZone) : Number.NEGATIVE_INFINITY,
-        endMs: endExclusiveDate ? localDateStart(endExclusiveDate, timeZone) : Number.POSITIVE_INFINITY,
-        timeZone
+        startMs: start ? localDateStart(start, formatter) : Number.NEGATIVE_INFINITY,
+        endMs: endExclusiveDate ? localDateStart(endExclusiveDate, formatter) : Number.POSITIVE_INFINITY,
+        formatter
     }
 }
 
@@ -204,21 +216,10 @@ function addCalendarDays(date, days) {
     return value.toISOString().slice(0, 10)
 }
 
-function localDateStart(date, timeZone) {
+function localDateStart(date, formatter) {
     const [year, month, day] = date.split("-").map(Number)
     const targetMs = Date.UTC(year, month - 1, day)
     let candidateMs = targetMs
-    const formatter = new Intl.DateTimeFormat("en", {
-        timeZone,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hourCycle: "h23"
-    })
-
     for (let attempt = 0; attempt < 4; attempt += 1) {
         const parts = Object.fromEntries(formatter.formatToParts(new Date(candidateMs))
             .filter((part) => part.type !== "literal")
@@ -232,13 +233,8 @@ function localDateStart(date, timeZone) {
     return candidateMs
 }
 
-function localDateKey(timestamp, timeZone) {
-    const parts = Object.fromEntries(new Intl.DateTimeFormat("en", {
-        timeZone,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit"
-    }).formatToParts(new Date(timestamp))
+function localDateKey(timestamp, formatter) {
+    const parts = Object.fromEntries(formatter.formatToParts(new Date(timestamp))
         .filter((part) => part.type !== "literal")
         .map((part) => [part.type, part.value]))
     return `${parts.year}-${parts.month}-${parts.day}`
@@ -395,14 +391,14 @@ function addExpectedPresence(internSettings, interns, daily, weekly, monthly, ra
             const endMs = Math.min(period.endedAt ? Date.parse(period.endedAt) : now, range.endMs, now)
             if (startMs >= endMs) continue
 
-            const lastDate = localDateKey(endMs - 1, range.timeZone)
-            let date = localDateKey(Date.parse(period.startedAt), range.timeZone)
+            const lastDate = localDateKey(endMs - 1, range.formatter)
+            let date = localDateKey(Date.parse(period.startedAt), range.formatter)
             let expectedWorkingDays = 0
             while (date <= lastDate) {
                 const weekday = ((new Date(`${date}T00:00:00.000Z`).getUTCDay() + 6) % 7) + 1
                 if (intern.workingDays.includes(weekday)) {
                     expectedWorkingDays += 1
-                    const dateStartMs = localDateStart(date, range.timeZone)
+                    const dateStartMs = localDateStart(date, range.formatter)
                     if (expectedWorkingDays <= EXPECTED_INTERNSHIP_WORKING_DAYS
                         && dateStartMs >= range.startMs && dateStartMs < range.endMs) {
                         const expectedDurationMs = hoursPerWorkingDay * 60 * 60 * 1000
@@ -438,8 +434,8 @@ function addPeriods(daily, weekly, monthly, startedAt, endedAt, range, field) {
     const endMs = Math.min(Date.parse(endedAt), range.endMs)
 
     while (cursor < endMs) {
-        const date = localDateKey(cursor, range.timeZone)
-        const dayEnd = localDateStart(addCalendarDays(date, 1), range.timeZone)
+        const date = localDateKey(cursor, range.formatter)
+        const dayEnd = localDateStart(addCalendarDays(date, 1), range.formatter)
         const segmentEnd = Math.min(dayEnd, endMs)
         const durationMs = segmentEnd - cursor
         const weekStarting = getWeekStarting(date)

@@ -106,6 +106,8 @@ export default function AttendanceReports() {
                                     <input type="time" required value={settings.cutoff}
                                         onChange={event => change({ cutoff: event.target.value })} />
                                 </label>
+                                <p>Each Supervisor gets at most one scheduled report per day.
+                                    Changing the cut-off will not resend a report already sent today.</p>
                                 <fieldset>
                                     <legend>Reporting days</legend>
                                     <div className="report-days">

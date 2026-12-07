@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import AppLayout from "../components/AppLayout.jsx"
 import { getCurrentUser } from "../services/authService.js"
 import { getInterns } from "../services/internshipService.js"
@@ -21,13 +22,20 @@ function Statistics() {
     const [error, setError] = useState("")
     const [filterError, setFilterError] = useState("")
     const [filterAttempt, setFilterAttempt] = useState(0)
+    const [refresh, setRefresh] = useState(0)
+    useAutoRefresh(() => setRefresh(value => value + 1))
     const [appliedFilters, setAppliedFilters] = useState(emptyFilters)
     const filtersPending = Boolean(statistics) && Object.keys(emptyFilters).some((key) =>
         (filters[key] || "") !== (appliedFilters[key] || "")
     )
     const hasAppliedDateRange = Boolean(statistics?.filters.startDate || statistics?.filters.endDate)
 
+    const internLabels = new Map(interns.map(intern => [
+        intern.id, `${intern.firstName} ${intern.lastName} (${intern.email})`
+    ]))
+
     function loadStatistics(selectedFilters) {
+        setStatistics(null)
         setIsLoading(true)
         setError("")
         setAppliedFilters({ ...selectedFilters })
@@ -36,16 +44,17 @@ function Statistics() {
     useEffect(() => {
         let cancelled = false
         getStatistics(appliedFilters, isSupervisor).then((result) => {
-            if (!cancelled) setStatistics(result)
+            if (cancelled) return
+            setStatistics(result)
+            setError("")
         }).catch((loadError) => {
             if (cancelled) return
             setError(loadError.message)
-            setStatistics(null)
         }).finally(() => {
             if (!cancelled) setIsLoading(false)
         })
         return () => { cancelled = true }
-    }, [appliedFilters, isSupervisor])
+    }, [appliedFilters, isSupervisor, refresh])
 
     useEffect(() => {
         if (!isSupervisor) return
@@ -59,7 +68,7 @@ function Statistics() {
             if (!cancelled) setFilterError(loadError.message)
         })
         return () => { cancelled = true }
-    }, [isSupervisor, filterAttempt])
+    }, [isSupervisor, filterAttempt, refresh])
 
     function updateFilter(event) {
         const { name, value } = event.target
@@ -113,7 +122,7 @@ function Statistics() {
                                 <select id="statistics-intern" name="internId" value={filters.internId} onChange={updateFilter}>
                                     <option value="">All interns</option>
                                     {interns.map((intern) => (
-                                        <option key={intern.id} value={intern.id}>{intern.firstName} {intern.lastName}</option>
+                                        <option key={intern.id} value={intern.id}>{internLabels.get(intern.id)}</option>
                                     ))}
                                 </select>
                             </div>
@@ -147,7 +156,7 @@ function Statistics() {
                     </p>
                 )}
 
-                {error && <p className="statistics-error" role="alert">{error}</p>}
+                {error && <p className="statistics-error" role="alert">{statistics && "Showing the last available figures. "}{error}</p>}
                 {filterError && <p className="statistics-error" role="alert">
                     Could not load the Intern and project filters.{" "}
                     <button type="button" onClick={() => setFilterAttempt((attempt) => attempt + 1)}>Retry filters</button>
@@ -219,7 +228,7 @@ function Statistics() {
                                                         <tr key={intern.internId}>
                                                             <th scope="row">
                                                                 <button type="button" className="statistics-drilldown" onClick={() => drillDown({ internId: intern.internId })}>
-                                                                    {intern.firstName} {intern.lastName}
+                                                                    {internLabels.get(intern.internId) ?? `${intern.firstName} ${intern.lastName}`}
                                                                 </button>
                                                             </th>
                                                             {view === "intern" ? <>
@@ -272,7 +281,7 @@ function PeriodTable({ rows, labelKey, periodType = "day", view, onSelectPeriod 
                             <td className="statistics-row-number">#{index + 1}</td>
                             <th scope="row">
                                 <button type="button" className="statistics-drilldown" onClick={() => onSelectPeriod(getPeriodRange(row[labelKey], periodType))}>
-                                    {periodType === "week" ? formatWeekLabel(row[labelKey]) : row[labelKey]}
+                                    {periodType === "week" ? formatWeekLabel(row[labelKey]) : formatDate(row[labelKey])}
                                 </button>
                             </th>
                             {view === "intern" ? <>
@@ -348,12 +357,7 @@ function formatHours(durationMs) {
 }
 
 function formatDate(date) {
-    return new Intl.DateTimeFormat("en", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        timeZone: "UTC"
-    }).format(new Date(`${date}T00:00:00.000Z`))
+    return date.split("-").reverse().join("/")
 }
 
 function formatMaybeHours(durationMs, signed = false) {

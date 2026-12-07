@@ -52,6 +52,8 @@ test("recovery keeps account details private and consumes each reset link once",
     const latest = () => inbox.at(-1).text.match(/https:\/\/school\.example\.test\/reset-password#([\w-]+)/)[1]
     const waitElapsed = () => db.exec("UPDATE account_security SET requested_at = NULL")
 
+    const status = async () => (await fetch("http://127.0.0.1:" + server.address().port + "/account/recovery-status")).json()
+    assert.deepEqual(await status(), { available: true, localInbox: true })
     const reply = await (await request(email.toUpperCase())).json()
     assert.deepEqual(await (await request("unknown@example.test")).json(), reply)
     assert.deepEqual(await (await request("disabled@example.test")).json(), reply)
@@ -87,5 +89,6 @@ test("recovery keeps account details private and consumes each reset link once",
     assert.deepEqual(await (await request(email)).json(), reply)
     assert.equal(db.prepare("SELECT reset_hash FROM account_security WHERE user_id = 'one'").pluck().get(), null)
     process.env.MAIL_MODE = "off"
+    assert.deepEqual(await status(), { available: false, localInbox: false })
     assert.equal((await request(email)).status, 503)
 })

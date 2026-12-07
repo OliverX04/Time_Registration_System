@@ -28,6 +28,15 @@ function digest(token) {
     return createHash("sha256").update(token).digest("hex")
 }
 
+// Public login screens only need to know whether a reset can be requested.
+recoveryRouter.get("/recovery-status", (req, res) => {
+    const mail = mailSettings()
+    res.set("Cache-Control", "no-store").json({
+        available: Boolean(mail.options),
+        localInbox: mail.mode === "mailpit"
+    })
+})
+
 recoveryRouter.post("/forgot-password", trackDatabaseWork(async (req, res) => {
     const errors = {}
     const email = validateEmail(req.body?.email, errors)

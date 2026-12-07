@@ -60,7 +60,7 @@ function Register() {
     }
 
     return (
-        <div className="auth-page">
+        <main className="auth-page">
             <div className="auth-card">
                 <h1>Create an Intern account</h1>
                 <p className="auth-subtitle">A Supervisor must activate your internship before you can log in.</p>
@@ -111,7 +111,7 @@ function Register() {
                 </form>
                 <p className="auth-switch">Already have an account? <Link to="/login">Log in</Link></p>
             </div>
-        </div>
+        </main>
     )
 }
 

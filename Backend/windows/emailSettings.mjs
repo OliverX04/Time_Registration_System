@@ -8,9 +8,14 @@ async function address(label) {
 }
 
 export async function chooseEmail() {
-    console.log("\n1. Disable email\n2. Mailpit (local testing)\n3. Gmail\n4. Custom SMTP")
+    console.log("\n1. Skip email setup for now\n2. Mailpit (local testing)\n3. Gmail (send real email)\n4. Custom SMTP")
     const choice = (await ask("Choose an option [1]:")).trim() || "1"
-    if (choice === "1") return { MAIL_MODE: "off" }
+    if (choice === "1") {
+        console.log("Share Supervisor invitations manually. Tell Interns when you activate them.")
+        console.log("Password recovery and scheduled emails need email. Report previews still work.")
+        console.log("To enable email later, run Configure email.cmd and restart the app.")
+        return { MAIL_MODE: "off" }
+    }
     if (choice === "2") {
         console.log("Run Start Mailpit.cmd separately before testing email.")
         return { MAIL_MODE: "mailpit" }

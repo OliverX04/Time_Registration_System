@@ -454,6 +454,8 @@ function findActiveAssignments(userId) {
             project.name AS projectName,
             task_assignment.assigned_at AS assignedAt,
             task_assignment.intern_note AS internNote,
+            (SELECT MAX(entry.ended_at) FROM task_time_entry entry
+                WHERE entry.task_assignment_id = task_assignment.id) AS lastWorkedAt,
             task_assignment.assigned_by_user_id AS assignedByUserId,
             CASE
                 WHEN task_assignment.assigned_by_user_id = internship.intern_id THEN 1

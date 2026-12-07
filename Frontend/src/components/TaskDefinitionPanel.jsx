@@ -1,7 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import TaskTimeCorrectionForm from "./TaskTimeCorrectionForm.jsx"
+import useUnsavedChanges from "../hooks/useUnsavedChanges.js"
+import { parseLocalTime, toCorrectionInput } from "../services/correctionTimes.js"
+import { formatTaskDuration } from "../services/taskDuration.js"
 import useAutoRefresh from "../hooks/useAutoRefresh.js"
+import { getCurrentUser, getToken } from "../services/authService.js"
 import { getInterns } from "../services/internshipService.js"
 import {
     createProjectTask,
@@ -31,10 +35,12 @@ function getWorkspace(isSupervisor) {
 }
 
 function TaskDefinitionPanel({ user }) {
+    const [sessionToken] = useState(getToken)
     const userRole = user?.role
     const isSupervisor = userRole === "SUPERVISOR"
     const [filters, setFilters] = useSearchParams()
     const requestedProject = filters.get("project")
+    const requestedTask = isSupervisor ? "" : filters.get("task") || ""
     const [projects, setProjects] = useState([])
     const [tasks, setTasks] = useState([])
     const [createdTaskId, setCreatedTaskId] = useState("")
@@ -55,6 +61,10 @@ function TaskDefinitionPanel({ user }) {
     const [editTitle, setEditTitle] = useState("")
     const [editDescription, setEditDescription] = useState("")
     const [drafts, setDrafts] = useState({})
+    const [notes, setNotes] = useState({})
+    const pendingNotes = Object.values(notes).filter(note => note.status !== "saved")
+    const hasTimes = Object.values(drafts).some(draft => draft.start || draft.end)
+    useUnsavedChanges(hasTimes || pendingNotes.length > 0)
     const [isLoading, setIsLoading] = useState(true)
     const [busyAction, setBusyAction] = useState("")
     const [refreshFailed, setRefreshFailed] = useState(false)
@@ -104,7 +114,7 @@ function TaskDefinitionPanel({ user }) {
         async function loadTasks() {
             historyRequestId.current += 1
             setTasks([])
-            setExpandedTaskId("")
+            setExpandedTaskId(requestedTask)
             setHistoryTaskId("")
             setTaskHistory(null)
             setIsHistoryLoading(false)
@@ -131,7 +141,7 @@ function TaskDefinitionPanel({ user }) {
 
         loadTasks()
         return () => { cancelled = true }
-    }, [selectedProjectId])
+    }, [selectedProjectId, requestedTask])
 
     useEffect(() => {
         if (createdTaskId) createdRow.current?.focus()
@@ -312,6 +322,9 @@ function TaskDefinitionPanel({ user }) {
         try {
             await joinTask(task.id)
             await refreshAssignments()
+            setHistoryTaskId("")
+            setEditingTaskId("")
+            setExpandedTaskId(task.id)
             setSuccess("You joined the task.")
         } catch (err) {
             setError(err.message)
@@ -321,12 +334,15 @@ function TaskDefinitionPanel({ user }) {
     }
 
     async function handleLeaveTask(task, assignment) {
-        if (busyAction || !window.confirm(`Remove yourself from ${task.title}?`)) return
+        const draft = drafts[assignment.id]
+        const warning = draft?.start || draft?.end ? " Your unsaved time will be lost." : ""
+        if (busyAction || !window.confirm(`Leave ${task.title}?${warning}`)) return
         clearMessages()
         setBusyAction(`leave-${assignment.id}`)
 
         try {
             await leaveTask(assignment.id)
+            updateDraft(assignment.id, { start: "", end: "" })
             await refreshAssignments()
             setExpandedTaskId("")
             setSuccess("You left the task.")
@@ -337,44 +353,59 @@ function TaskDefinitionPanel({ user }) {
         }
     }
 
-    async function handleSaveNote(assignment) {
-        if (busyAction) return
-        clearMessages()
-        setBusyAction(`note-${assignment.id}`)
+    function editNote(assignment, text) {
+        setNotes(current => ({
+            ...current,
+            [assignment.id]: {
+                id: assignment.id, title: assignment.taskTitle, text,
+                status: current[assignment.id]?.status === "saving" ? "saving" : "waiting"
+            }
+        }))
+    }
 
-        try {
-            const saved = await updateTaskNote(assignment.id, drafts[assignment.id]?.note ?? assignment.internNote ?? "")
-            setAssignments((current) => current.map((item) => item.id === saved.id ? saved : item))
-            updateDraft(assignment.id, { note: undefined })
-            setSuccess("Your task note was saved.")
-        } catch (err) {
-            setError(err.message)
-        } finally {
-            setBusyAction("")
+    function updateNote(id, change) {
+        setNotes(current => ({ ...current, [id]: change(current[id]) }))
+    }
+
+    function checkSession() {
+        if (!sessionToken || getToken() !== sessionToken || getCurrentUser()?.id !== user.id) {
+            throw new Error("Your sign-in changed. Sign in again before editing.")
         }
     }
 
-    async function handleRegisterTime(event, assignment) {
-        event.preventDefault()
-        if (busyAction) return
-        clearMessages()
-
-        const draft = drafts[assignment.id]
-        const start = Date.parse(draft?.startedAt)
-        const end = Date.parse(draft?.endedAt)
-        if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
-            setError("Choose a valid time range. End must be after start.")
-            return
-        }
-
-        setBusyAction(`time-${assignment.id}`)
-
+    async function saveNote({ id, text }) {
+        updateNote(id, note => ({ ...note, status: "saving" }))
         try {
-            await createTaskTimeEntry(assignment.id, new Date(start).toISOString(), new Date(end).toISOString())
-            updateDraft(assignment.id, { startedAt: "", endedAt: "" })
-            setSuccess("Task time saved.")
+            checkSession()
+            const saved = await updateTaskNote(id, text)
+            refreshId.current += 1
+            setAssignments(current => current.map(item => item.id === id ? { ...item, internNote: saved.internNote } : item))
+            // A later edit must wait for this write before sending its own request.
+            updateNote(id, note => note.text === text
+                ? { id, text, stored: saved.internNote, status: "saved" }
+                : { ...note, status: "waiting" })
         } catch (err) {
-            setError(Object.values(err.fieldErrors ?? {}).join(" ") || err.message)
+            updateNote(id, note => ({ ...note, status: "error", error: err.message }))
+        }
+    }
+
+    function retryNote(id) {
+        updateNote(id, note => ({ ...note, status: "waiting" }))
+    }
+
+    async function handleRegisterTime(event, assignment, start, end) {
+        event.preventDefault()
+        if (busyAction || !start || !end || end <= start) return
+        clearMessages()
+        setBusyAction(`time-${assignment.id}`)
+        updateDraft(assignment.id, { error: "", saved: "" })
+        try {
+            checkSession()
+            await createTaskTimeEntry(assignment.id, start, end)
+            const duration = formatTaskDuration(Date.parse(end) - Date.parse(start))
+            updateDraft(assignment.id, { date: undefined, start: "", end: "", endDate: "", overnight: false, saved: `Saved ${duration}.` })
+        } catch (err) {
+            updateDraft(assignment.id, { error: Object.values(err.fieldErrors ?? {}).join(" ") || err.message })
         } finally {
             setBusyAction("")
         }
@@ -384,6 +415,14 @@ function TaskDefinitionPanel({ user }) {
 
     return (
         <section className="task-workspace">
+            {pendingNotes.map(note => (
+                <NoteSave key={note.id} note={note} save={saveNote} retry={retryNote}
+                    visible={visibleTasks.some(task => task.id === expandedTaskId &&
+                        assignments.some(item => item.id === note.id && item.taskId === task.id))} />
+            ))}
+            {requestedTask && selectedProject && !loadingTasks && !assignments.some(item => item.taskId === requestedTask) && (
+                <p role="status">This task is no longer assigned to you.</p>
+            )}
             <div className="task-toolbar">
                 {projects.length === 1 && selectedProject && <h2>{selectedProject.name}</h2>}
                 {(projects.length > 1 || (projects.length === 1 && !selectedProject)) && (
@@ -396,6 +435,7 @@ function TaskDefinitionPanel({ user }) {
                             onChange={(event) => {
                                 const next = new URLSearchParams(filters)
                                 next.set("project", event.target.value)
+                                next.delete("task")
                                 setFilters(next)
                                 clearMessages()
                             }}
@@ -501,7 +541,6 @@ function TaskDefinitionPanel({ user }) {
                                                     {task.description && <p>{task.description}</p>}
                                                     {task.createdByRole && <small>Created by {creatorName ? `${creatorName} (${formatRole(task.createdByRole)})` : formatRole(task.createdByRole)}</small>}
                                                     {isSupervisor && <small>{taskAssignments.length} active assignment{taskAssignments.length === 1 ? "" : "s"}</small>}
-                                                    {!isSupervisor && ownAssignment?.internNote && <small className="task-note-preview">Your note: {ownAssignment.internNote}</small>}
                                                 </div>
                                                 <div className="task-row-actions">
                                                     {canEdit && (
@@ -556,9 +595,11 @@ function TaskDefinitionPanel({ user }) {
                                                         assignment={ownAssignment}
                                                         busyAction={busyAction}
                                                         draft={drafts[ownAssignment.id] ?? {}}
-                                                        onDraftChange={(changes) => updateDraft(ownAssignment.id, changes)}
+                                                        onDraftChange={(changes) => updateDraft(ownAssignment.id, { ...changes, saved: "", error: "" })}
+                                                        note={notes[ownAssignment.id]}
+                                                        onNoteChange={editNote}
+                                                        onRetry={retryNote}
                                                         onLeave={handleLeaveTask}
-                                                        onSaveNote={handleSaveNote}
                                                         onRegisterTime={handleRegisterTime}
                                                     />
                                                 )}
@@ -683,7 +724,7 @@ function groupTaskEntriesByDate(entries) {
 }
 
 function formatTaskDate(timestamp) {
-    return new Date(timestamp).toLocaleDateString([], {
+    return new Date(timestamp).toLocaleDateString("en-GB", {
         weekday: "long",
         day: "numeric",
         month: "long",
@@ -692,17 +733,7 @@ function formatTaskDate(timestamp) {
 }
 
 function formatTaskTime(timestamp) {
-    return new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-}
-
-function formatTaskDuration(durationMs) {
-    if (!durationMs) return "0m"
-    const totalMinutes = Math.floor(durationMs / 60000)
-    const hours = Math.floor(totalMinutes / 60)
-    const minutes = totalMinutes % 60
-
-    if (!hours) return `${minutes}m`
-    return minutes ? `${hours}h ${minutes}m` : `${hours}h`
+    return new Date(timestamp).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
 }
 
 function SupervisorTaskManager({ task, interns, assignments, busyAction, onToggleAssignment }) {
@@ -779,48 +810,120 @@ function SupervisorTaskManager({ task, interns, assignments, busyAction, onToggl
     )
 }
 
+// Keep the save timer mounted when the Intern opens another task or project.
+function NoteSave({ note, save, retry, visible }) {
+    const send = useEffectEvent(() => save(note))
+    useEffect(() => {
+        if (note.status !== "waiting") return
+        const timer = setTimeout(send, 700)
+        return () => clearTimeout(timer)
+    }, [note])
+
+    if (visible || note.status !== "error") return null
+    return (
+        <div role="alert" className="error-message">
+            <strong>Unsaved note for {note.title}</strong>
+            <p>{note.text}</p>
+            <NoteStatus note={note} retry={retry} />
+        </div>
+    )
+}
+
+function NoteStatus({ note, retry }) {
+    if (!note) return null
+    if (note.status === "error") return (
+        <span role="alert">
+            Could not save the note. {note.error}{" "}
+            <button className="project-action" type="button" onClick={() => retry(note.id)}>Retry</button>
+        </span>
+    )
+    return <span role="status">{note.status === "saved" ? "Saved" : "Saving..."}</span>
+}
+
+function clockTime(value = "") {
+    return value.replace(/^(\d{1,2})(\d{2})$/, "$1:$2").replace(/^(\d):/, "0$1:")
+}
+
 function InternTaskManager({
-    task,
-    assignment,
-    busyAction,
-    draft,
-    onDraftChange,
-    onLeave,
-    onSaveNote,
-    onRegisterTime
+    task, assignment, busyAction, draft, onDraftChange, onLeave, note, onNoteChange, onRetry, onRegisterTime
 }) {
+    const today = toCorrectionInput(new Date()).slice(0, 10)
+    const date = draft.date ?? today
+    const endDate = draft.overnight ? draft.endDate : date
+    const start = parseLocalTime(date, clockTime(draft.start))
+    const end = parseLocalTime(endDate, clockTime(draft.end))
+    const valid = start && end && end > start
+    const busy = Boolean(busyAction)
+    function formatInput(field, value) {
+        const formatted = clockTime(value)
+        if (formatted !== value) onDraftChange({ [field]: formatted })
+    }
+
+    const notePending = note && note.status !== "saved"
+    // Keep trailing spaces while typing, even though the server trims the saved note.
+    const noteText = notePending || note?.stored === assignment.internNote ? note?.text : assignment.internNote
+
     return (
         <div className="task-intern-manager">
-            <div className="task-note-editor">
-                <div className="form-group">
-                    <label htmlFor={`note-${task.id}`}>My note</label>
-                    <textarea id={`note-${task.id}`} value={draft.note ?? assignment.internNote ?? ""} disabled={Boolean(busyAction)}
-                        onChange={(event) => onDraftChange({ note: event.target.value })} rows="4" maxLength="2000" />
+            <form className="task-time-inline" onSubmit={event => onRegisterTime(event, assignment, start, end)}>
+                <label className="form-group">
+                    Date
+                    <input type="date" value={date} required disabled={busy}
+                        onChange={event => onDraftChange({ date: event.target.value })} />
+                </label>
+                <label className="form-group">
+                    Start (24h)
+                    <input autoFocus type="text" value={draft.start ?? ""} placeholder="09:00" maxLength={5} inputMode="numeric"
+                        onBlur={event => formatInput("start", event.target.value)}
+                        required disabled={busy} onChange={event => onDraftChange({ date, start: event.target.value })} />
+                </label>
+                <label className="form-group">
+                    End (24h)
+                    <input type="text" value={draft.end ?? ""} placeholder="11:30" maxLength={5} inputMode="numeric"
+                        onBlur={event => formatInput("end", event.target.value)}
+                        required disabled={busy} onChange={event => onDraftChange({ date, end: event.target.value })} />
+                </label>
+                <label className="task-other-day">
+                    <input type="checkbox" checked={Boolean(draft.overnight)} disabled={busy}
+                        onChange={event => onDraftChange({ overnight: event.target.checked, endDate: draft.endDate || date })} />
+                    Ends on another day
+                </label>
+                {draft.overnight && (
+                    <label className="form-group">
+                        End date
+                        <input type="date" value={endDate} min={date} required disabled={busy}
+                            onChange={event => onDraftChange({ endDate: event.target.value })} />
+                    </label>
+                )}
+                <div className="task-save-row">
+                    <button className="project-action project-action-primary" type="submit" disabled={busy || !valid}>
+                        {busyAction === `time-${assignment.id}` ? "Saving..." : "Save time"}
+                    </button>
+                    <output>{valid ? formatTaskDuration(Date.parse(end) - Date.parse(start))
+                        : start && end ? "End must be after start."
+                        : draft.start && draft.end ? "Enter valid dates and times, for example 09:30." : ""}</output>
+                    {draft.saved && <span role="status">{draft.saved}</span>}
+                    {draft.error && <span className="error-message" role="alert">{draft.error}</span>}
                 </div>
-                <button className="project-action" type="button" disabled={Boolean(busyAction)} onClick={() => onSaveNote(assignment)}>Save note</button>
-            </div>
-
-            <form className="task-time-inline" onSubmit={(event) => onRegisterTime(event, assignment)}>
-                <div className="form-group">
-                    <label htmlFor={`start-${task.id}`}>Start</label>
-                    <input id={`start-${task.id}`} type="datetime-local" value={draft.startedAt ?? ""} required disabled={Boolean(busyAction)}
-                        onChange={(event) => onDraftChange({ startedAt: event.target.value })} />
-                </div>
-                <div className="form-group">
-                    <label htmlFor={`end-${task.id}`}>End</label>
-                    <input id={`end-${task.id}`} type="datetime-local" value={draft.endedAt ?? ""} required disabled={Boolean(busyAction)}
-                        onChange={(event) => onDraftChange({ endedAt: event.target.value })} />
-                </div>
-                <button className="project-action project-action-primary" type="submit" disabled={Boolean(busyAction)}>Save time</button>
             </form>
 
-            {assignment.canLeave ? (
-                <button className="project-action task-leave-button" type="button" disabled={Boolean(busyAction)} onClick={() => onLeave(task, assignment)}>
-                    Remove me from task
-                </button>
-            ) : (
-                <p className="task-helper">Assigned by a Supervisor. Only a Supervisor can remove this assignment.</p>
-            )}
+            <div className="task-note-editor">
+                <label htmlFor={`note-${task.id}`}>Task note</label>
+                <small>Saved automatically and visible to Supervisors. This note applies to the whole assignment.</small>
+                <textarea id={`note-${task.id}`} value={noteText ?? ""}
+                    onChange={event => onNoteChange(assignment, event.target.value)} rows="2" maxLength="2000" />
+                <NoteStatus note={note} retry={onRetry} />
+            </div>
+
+            <details className="task-assignment-details">
+                <summary>Assignment details</summary>
+                {assignment.canLeave ? (
+                    <button className="project-action task-leave-button" type="button" disabled={busy || notePending}
+                        onClick={() => onLeave(task, assignment)}>Leave task</button>
+                ) : (
+                    <p className="task-helper">Only a Supervisor can remove this assignment.</p>
+                )}
+            </details>
         </div>
     )
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { checkIn, checkOut, getAttendanceStatus } from "../services/attendanceService.js"
 import "../styles/attendance.css"
 
-function AttendancePanel() {
+function AttendancePanel({ onChange }) {
     const [session, setSession] = useState(null)
     const [isLoading, setIsLoading] = useState(true)
     const [isBusy, setIsBusy] = useState(false)
@@ -76,6 +76,7 @@ function AttendancePanel() {
             setSession(result.session.checkedOutAt ? null : result.session)
             setIsStatusKnown(true)
             setIsLoading(false)
+            onChange?.()
             setSuccess(result.session.checkedOutAt ? "Checked out." : "Checked in.")
         } catch (err) {
             if (requestId !== statusRequest.current) return
@@ -121,8 +122,8 @@ function AttendancePanel() {
 
 function formatTime(timestamp) {
     const date = new Date(timestamp)
-    const time = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-    return date.toDateString() === new Date().toDateString() ? time : `${date.toLocaleDateString()}, ${time}`
+    const time = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
+    return date.toDateString() === new Date().toDateString() ? time : `${date.toLocaleDateString("en-GB")}, ${time}`
 }
 
 export default AttendancePanel

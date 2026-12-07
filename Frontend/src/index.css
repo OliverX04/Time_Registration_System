@@ -87,10 +87,13 @@ input::placeholder, textarea::placeholder {
 /* Route changes focus the heading for screen readers. Mark it more quietly than a button. */
 #main-content h1[tabindex="-1"]:focus-visible {
     outline: none;
-    text-decoration: underline;
-    text-decoration-color: var(--primary);
-    text-underline-offset: 0.18em;
-    text-decoration-thickness: 2px;
+    box-shadow: -0.45rem 0 0 -0.12rem var(--primary);
+}
+
+@media (forced-colors: active) {
+    #main-content h1[tabindex="-1"]:focus-visible {
+        outline: 2px solid CanvasText;
+    }
 }
 
 table, time, input[type="time"], input[type="date"] {

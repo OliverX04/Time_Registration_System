@@ -1,3 +1,4 @@
+import { trackDatabaseWork } from "../database/pendingWork.js"
 import { sendEmail } from "./emailService.js"
 import { mailSettings } from "./mailTransport.js"
 import db from "../database/db.js"
@@ -23,7 +24,7 @@ export function deliveryStatus() {
     return { mode, configured: Boolean(options), lastRun }
 }
 
-export async function sendDueReports(now = new Date(), send = sendEmail) {
+export const sendDueReports = trackDatabaseWork(async (now = new Date(), send = sendEmail) => {
     if (!mailSettings().options) return
     const settings = getReportSettings()
     const date = copenhagenDate(now)
@@ -61,4 +62,4 @@ export async function sendDueReports(now = new Date(), send = sendEmail) {
         db.prepare("UPDATE report_delivery SET status = ? WHERE report_date = ? AND supervisor_id = ?")
             .run(status, date, id)
     }
-}
+})

@@ -1,11 +1,11 @@
 let pending = 0
 
 export function trackDatabaseWork(handler) {
-    // Keep async account work tied to the database it started against, even if the client disconnects.
-    return async (req, res) => {
+    // Account requests and scheduled emails must finish against the database they started with.
+    return async (...args) => {
         pending += 1
         try {
-            await handler(req, res)
+            return await handler(...args)
         } finally {
             pending -= 1
         }

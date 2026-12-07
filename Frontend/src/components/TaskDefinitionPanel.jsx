@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import TaskTimeCorrectionForm from "./TaskTimeCorrectionForm.jsx"
 import useAutoRefresh from "../hooks/useAutoRefresh.js"
+import { DateTimePicker } from "./TimePicker.jsx"
+import { formatDate } from "../services/dateFormat.js"
 import { getInterns } from "../services/internshipService.js"
 import {
     createProjectTask,
@@ -631,7 +633,7 @@ function TaskHistoryPanel({ history, isLoading, error, isSupervisor, internId, o
                     {dayGroups.map((group) => (
                         <section className="task-history-day" key={group.dateKey}>
                             <div className="task-history-day-heading">
-                                <h3>{formatTaskDate(group.entries[0].startedAt)}</h3>
+                                <h3>{formatDate(group.entries[0].startedAt)}</h3>
                                 <p>Daily total: <strong>{formatTaskDuration(group.durationMs)}</strong></p>
                             </div>
                             <div className="task-history-entry-list">
@@ -682,17 +684,8 @@ function groupTaskEntriesByDate(entries) {
     return Array.from(groups.values())
 }
 
-function formatTaskDate(timestamp) {
-    return new Date(timestamp).toLocaleDateString([], {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        year: "numeric"
-    })
-}
-
 function formatTaskTime(timestamp) {
-    return new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    return new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
 }
 
 function formatTaskDuration(durationMs) {
@@ -803,13 +796,13 @@ function InternTaskManager({
             <form className="task-time-inline" onSubmit={(event) => onRegisterTime(event, assignment)}>
                 <div className="form-group">
                     <label htmlFor={`start-${task.id}`}>Start</label>
-                    <input id={`start-${task.id}`} type="datetime-local" value={draft.startedAt ?? ""} required disabled={Boolean(busyAction)}
-                        onChange={(event) => onDraftChange({ startedAt: event.target.value })} />
+                    <DateTimePicker id={`start-${task.id}`} label="Start" value={draft.startedAt ?? ""} required disabled={Boolean(busyAction)}
+                        onChange={(value) => onDraftChange({ startedAt: value })} />
                 </div>
                 <div className="form-group">
                     <label htmlFor={`end-${task.id}`}>End</label>
-                    <input id={`end-${task.id}`} type="datetime-local" value={draft.endedAt ?? ""} required disabled={Boolean(busyAction)}
-                        onChange={(event) => onDraftChange({ endedAt: event.target.value })} />
+                    <DateTimePicker id={`end-${task.id}`} label="End" value={draft.endedAt ?? ""} required disabled={Boolean(busyAction)}
+                        onChange={(value) => onDraftChange({ endedAt: value })} />
                 </div>
                 <button className="project-action project-action-primary" type="submit" disabled={Boolean(busyAction)}>Save time</button>
             </form>

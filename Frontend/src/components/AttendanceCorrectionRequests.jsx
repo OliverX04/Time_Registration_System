@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import useAutoRefresh from "../hooks/useAutoRefresh.js"
+import { formatDateTime } from "../services/dateFormat.js"
 import { attendanceQueueChanged, getAttendanceCorrectionRequests, reviewAttendanceCorrection } from "../services/attendanceService.js"
 
 export function CorrectionDetails({ request }) {
-    const timestamp = (value) => value ? new Date(value).toLocaleString() : "Open"
+    const timestamp = (value) => value ? formatDateTime(value) : "Open"
     return (
         <>
             <p>{request.sessionId

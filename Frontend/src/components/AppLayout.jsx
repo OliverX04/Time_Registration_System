@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react"
-import { NavLink, useLocation, useNavigate } from "react-router-dom"
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom"
 import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import { attendanceQueueChanged, getAttendanceDecisionSummaries } from "../services/attendanceService.js"
 import { attendanceDecisionsSeen, unseenAttendanceDecisions } from "../services/attendanceDecisions.js"
-import { getSupervisorSummary } from "../services/internshipService.js"
+import { getSupervisorSummary, internshipActivationChanged } from "../services/internshipService.js"
 import {
     getCurrentUser,
     logoutUser
@@ -23,6 +23,9 @@ function AppLayout({ children }) {
     const [summaryVersion, setSummaryVersion] = useState(0)
     useAutoRefresh(() => setSummaryVersion((version) => version + 1))
     const pendingCount = summary.counts?.pendingCorrections
+    const awaitingCount = summary.counts?.awaitingActivation ?? 0
+    const menuCount = isSupervisor ? awaitingCount + (pendingCount ?? 0) : decisionCount
+    const awaitingLabel = `${awaitingCount} Intern${awaitingCount === 1 ? "" : "s"} awaiting activation`
     const homePath = isSupervisor
         ? "/supervisor-dashboard"
         : "/intern-dashboard"
@@ -74,9 +77,11 @@ function AppLayout({ children }) {
 
         loadSummary()
         window.addEventListener(attendanceQueueChanged, loadSummary)
+        window.addEventListener(internshipActivationChanged, loadSummary)
         return () => {
             active = false
             window.removeEventListener(attendanceQueueChanged, loadSummary)
+            window.removeEventListener(internshipActivationChanged, loadSummary)
         }
     }, [supervisorId, pathname, summaryVersion])
 
@@ -97,11 +102,14 @@ function AppLayout({ children }) {
                     <button type="button" className="sidebar-toggle" aria-expanded={menuOpen}
                         aria-controls="main-navigation" onClick={() => setMenuOpen(!menuOpen)}>
                         {menuOpen ? "Close menu" : "Menu"}
-                        {!menuOpen && (isSupervisor ? pendingCount : decisionCount) > 0 && (
-                            <span className="sidebar-notification-badge">{isSupervisor ? pendingCount : decisionCount}</span>
+                        {!menuOpen && menuCount > 0 && (
+                            <span className="sidebar-notification-badge" aria-label={`${menuCount} notifications`}>{menuCount > 99 ? "99+" : menuCount}</span>
                         )}
                     </button>
                 </div>
+                {isSupervisor && <span className="sidebar-notification-status" role="status">
+                    {awaitingCount > 0 ? awaitingLabel : ""}
+                </span>}
                 <nav id="main-navigation" className={menuOpen ? "sidebar-navigation is-open" : "sidebar-navigation"}
                     aria-label="Main navigation" onClick={() => setMenuOpen(false)}>
                     <NavLink className="sidebar-link" to={homePath} end>
@@ -110,7 +118,13 @@ function AppLayout({ children }) {
 
                     {isSupervisor && (
                         <>
-                            <NavLink className="sidebar-link" to={`${homePath}/interns`}>Interns</NavLink>
+                            <div className="sidebar-intern-links">
+                                <NavLink className="sidebar-link" to={`${homePath}/interns`}>Interns</NavLink>
+                                {awaitingCount > 0 && <Link className="sidebar-awaiting-link"
+                                    to={`${homePath}/interns?status=awaiting`} aria-label={awaitingLabel} title={awaitingLabel}>
+                                    <span className="sidebar-notification-badge" aria-hidden="true">{awaitingCount > 99 ? "99+" : awaitingCount}</span>
+                                </Link>}
+                            </div>
                             <NavLink className="sidebar-link" to={`${homePath}/projects`}>Projects</NavLink>
                         </>
                     )}

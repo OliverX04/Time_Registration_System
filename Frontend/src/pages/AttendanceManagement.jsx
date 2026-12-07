@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react"
 import AppLayout from "../components/AppLayout.jsx"
+import { DateTimePicker } from "../components/TimePicker.jsx"
+import { formatDate, formatDateTime } from "../services/dateFormat.js"
 import AttendanceCorrectionRequests from "../components/AttendanceCorrectionRequests.jsx"
 import { getInterns } from "../services/internshipService.js"
 import {
@@ -244,16 +246,23 @@ function AttendanceManagement() {
                     <div className="attendance-form-times">
                         <div className="form-group">
                             <label htmlFor="correction-check-in">Check-in</label>
-                            <input id="correction-check-in" type="datetime-local" value={form.checkedInAt} required autoFocus disabled={isSaving}
+                            <DateTimePicker id="correction-check-in" label="Check-in" value={form.checkedInAt} required autoFocus disabled={isSaving}
                                 aria-invalid={Boolean(fieldErrors.checkedInAt)} aria-describedby={fieldErrors.checkedInAt ? "correction-check-in-error" : undefined}
-                                onChange={(event) => setForm((current) => ({ ...current, checkedInAt: event.target.value }))} />
+                                onChange={(value) => setForm((current) => ({ ...current, checkedInAt: value }))} />
                             {fieldErrors.checkedInAt && <p className="field-error" id="correction-check-in-error">{fieldErrors.checkedInAt}</p>}
                         </div>
                         <div className="form-group">
                             <label htmlFor="correction-check-out">Check-out <span className="attendance-optional">optional</span></label>
-                            <input id="correction-check-out" type="datetime-local" value={form.checkedOutAt} disabled={isSaving}
+                            <DateTimePicker key={form.checkOutReset} id="correction-check-out" label="Check-out"
+                                value={form.checkedOutAt} disabled={isSaving}
                                 aria-invalid={Boolean(fieldErrors.checkedOutAt)} aria-describedby={`correction-check-out-hint${fieldErrors.checkedOutAt ? " correction-check-out-error" : ""}`}
-                                onChange={(event) => setForm((current) => ({ ...current, checkedOutAt: event.target.value }))} />
+                                onChange={(value) => setForm((current) => ({ ...current, checkedOutAt: value }))} />
+                            {form.checkedOutAt && <button className="attendance-action" type="button" disabled={isSaving}
+                                onClick={() => setForm((current) => ({
+                                    ...current,
+                                    checkedOutAt: "",
+                                    checkOutReset: current.checkOutReset + 1
+                                }))}>Clear check-out</button>}
                             <small id="correction-check-out-hint">Leave empty only if the Intern is still checked in.</small>
                             {fieldErrors.checkedOutAt && <p className="field-error" id="correction-check-out-error">{fieldErrors.checkedOutAt}</p>}
                         </div>
@@ -300,6 +309,7 @@ function createForm(internship, session = null) {
     return {
         session,
         internshipId: internship.id,
+        checkOutReset: 0,
         checkedInAt: toLocalInputValue(session?.checkedInAt || new Date(start).toISOString()),
         checkedOutAt: session ? toLocalInputValue(session.checkedOutAt) : toLocalInputValue(new Date(end).toISOString())
     }
@@ -319,12 +329,12 @@ function readTimestamp(value, original) {
 }
 
 function formatTimestamp(timestamp) {
-    return new Date(timestamp).toLocaleString([], { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+    return formatDateTime(timestamp, false)
 }
 
 function formatInternship(internship) {
-    const start = new Date(internship.startedAt).toLocaleDateString()
-    return internship.endedAt ? `${start} to ${new Date(internship.endedAt).toLocaleDateString()}` : `Active internship since ${start}`
+    const start = formatDate(internship.startedAt)
+    return internship.endedAt ? `${start} to ${formatDate(internship.endedAt)}` : `Active internship since ${start}`
 }
 
 function formatDuration(session) {

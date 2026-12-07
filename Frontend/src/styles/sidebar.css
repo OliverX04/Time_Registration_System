@@ -82,6 +82,30 @@
     gap: 4px;
 }
 
+.sidebar-intern-links {
+    display: flex;
+    gap: 4px;
+}
+
+.sidebar-awaiting-link {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    border-radius: 7px;
+}
+
+.sidebar-awaiting-link:hover {
+    background-color: #e2e8f0;
+}
+
+.sidebar-notification-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
 .sidebar-notification-badge {
     display: inline-grid;
     place-items: center;
@@ -95,7 +119,8 @@
     line-height: 1;
 }
 
-.sidebar-link:focus-visible {
+.sidebar-link:focus-visible,
+.sidebar-awaiting-link:focus-visible {
     outline: 3px solid #2563eb;
     outline-offset: 2px;
 }

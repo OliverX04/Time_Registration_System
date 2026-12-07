@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { submitAttendanceCorrection } from "../services/attendanceService.js"
 import CorrectionTimes from "./CorrectionTimes.jsx"
 import { readCorrectionTime } from "../services/correctionTimes.js"
+import { formatDate } from "../services/dateFormat.js"
 
 export default function AttendanceRequestForm({ session, internships, busy, setBusy, onCancel, onSubmitted }) {
     const [error, setError] = useState("")
@@ -44,7 +45,7 @@ export default function AttendanceRequestForm({ session, internships, busy, setB
                 Internship
                 <select name="internshipId" required disabled={busy}>
                     {internships.map((item) => <option key={item.id} value={item.id}>
-                        {new Date(item.startedAt).toLocaleDateString()} – {item.endedAt ? new Date(item.endedAt).toLocaleDateString() : "Active"}
+                        {formatDate(item.startedAt)} – {item.endedAt ? formatDate(item.endedAt) : "Active"}
                     </option>)}
                 </select>
             </label>}

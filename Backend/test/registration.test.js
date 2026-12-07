@@ -141,6 +141,7 @@ test("invalid names, emails, passwords and body types receive field errors", asy
         ["lastName", null], ["lastName", {}], ["lastName", "a".repeat(101)],
         ["email", 42], ["email", "wrong"], ["email", "a b@example.com"],
         ["email", `${"a".repeat(243)}@example.com`],
+        ["password", "   "], ["password", "x".repeat(73)], ["password", "\u00e9".repeat(37)],
         ["password", 123], ["password", ""], ["password", null], ["password", {}]
     ]
     const countBefore = db.prepare("SELECT COUNT(*) AS count FROM user_account").get().count
@@ -159,8 +160,8 @@ test("invalid names, emails, passwords and body types receive field errors", asy
     assert.equal(db.prepare("SELECT COUNT(*) AS count FROM user_account").get().count, countBefore)
 })
 
-test("registration accepts nonempty passwords without strength rules and hashes them", async () => {
-    const passwords = [" spaced-password ", "a", "123", " ", "é".repeat(37), "😀".repeat(19), "a".repeat(73)]
+test("registration accepts simple passwords without strength rules and hashes them", async () => {
+    const passwords = [" spaced-password ", "a", "123", "\u00e9".repeat(36)]
 
     for (const [index, value] of passwords.entries()) {
         const email = `password-${index}@example.com`

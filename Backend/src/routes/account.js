@@ -1,5 +1,6 @@
 import { recoveryRouter } from "./recovery.js"
-import { replacePassword, validPassword } from "../security/accountPassword.js"
+import { validPassword } from "../validation/accounts.js"
+import { replacePassword } from "../security/accountPassword.js"
 import express from "express"
 import db from "../database/db.js"
 import { trackDatabaseWork } from "../database/pendingWork.js"

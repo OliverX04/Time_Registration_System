@@ -3,11 +3,11 @@ import { createHash, randomBytes } from "node:crypto"
 import db from "../database/db.js"
 import { trackDatabaseWork } from "../database/pendingWork.js"
 import { hashPassword } from "../security/password.js"
-import { replacePassword, validPassword } from "../security/accountPassword.js"
+import { replacePassword } from "../security/accountPassword.js"
 import { accountOrigins, isLocalOrigin, openingInstructions, selectOrigin } from "../services/accountLinks.js"
 import { sendEmail } from "../services/emailService.js"
 import { mailSettings } from "../services/mailTransport.js"
-import { validateEmail } from "../validation/accounts.js"
+import { validateEmail, validPassword } from "../validation/accounts.js"
 
 export const recoveryRouter = express.Router()
 const invalid = { error: "This link has expired or has already been used. Request a new one." }

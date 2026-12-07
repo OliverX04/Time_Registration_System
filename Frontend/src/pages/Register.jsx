@@ -40,6 +40,9 @@ function Register() {
             password
         }
         const errors = validateRegistration(values)
+        if (new FormData(event.currentTarget).get("confirmPassword") !== password || !password) {
+            errors.confirmPassword = "Enter the same password again."
+        }
         setFieldErrors(errors)
         setError("")
         if (Object.keys(errors).length > 0) return
@@ -91,6 +94,13 @@ function Register() {
                             value={password} onChange={(event) => setPassword(event.target.value)}
                             aria-invalid={Boolean(fieldErrors.password)} aria-describedby={fieldErrors.password ? "password-error" : undefined} />
                         {fieldErrors.password && <p id="password-error" className="field-error">{fieldErrors.password}</p>}
+                    </div>
+                    <div className="form-group">
+                        <label htmlFor="confirmPassword">Confirm password</label>
+                        <input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" required
+                            aria-invalid={Boolean(fieldErrors.confirmPassword)}
+                            aria-describedby={fieldErrors.confirmPassword ? "confirm-error" : undefined} />
+                        {fieldErrors.confirmPassword && <p id="confirm-error" className="field-error">{fieldErrors.confirmPassword}</p>}
                     </div>
                     {error && <p className="error-message" role="alert">{error}</p>}
                     {Object.keys(fieldErrors).length > 0 && !error &&

@@ -8,7 +8,7 @@ import db from "../database/db.js"
 import { trackDatabaseWork } from "../database/pendingWork.js"
 import { requireAuth } from "../security/requireAuth.js"
 import { hashPassword } from "../security/password.js"
-import { validateAccountDetails } from "../validation/accounts.js"
+import { validateAccountDetails, validPassword } from "../validation/accounts.js"
 
 export const supervisorsRouter = express.Router()
 const invitationLifetime = 24 * 60 * 60 * 1000
@@ -107,8 +107,8 @@ supervisorsRouter.post("/invitations/accept", trackDatabaseWork(async (req, res)
     const { token, password } = req.body ?? {}
     const hash = hashFromLink(token)
     if (!hash || !pendingInvitation(hash)) return res.status(410).json(unavailable)
-    if (typeof password !== "string" || !password.length || Buffer.byteLength(password, "utf8") > 72) {
-        return res.status(400).json({ error: "Enter a password of up to 72 UTF-8 bytes." })
+    if (!validPassword(password)) {
+        return res.status(400).json({ error: "Enter a non-blank password of at most 72 UTF-8 bytes." })
     }
 
     const passwordHash = await hashPassword(password)

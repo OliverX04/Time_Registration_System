@@ -1,9 +1,5 @@
 import db from "../database/db.js"
 
-export function validPassword(value) {
-    return typeof value === "string" && !!value.trim() && Buffer.byteLength(value, "utf8") <= 72
-}
-
 // Recheck the credentials after hashing. Only one concurrent change can succeed.
 export const replacePassword = db.transaction((id, oldHash, newHash, resetHash = null) => {
     if (resetHash && !db.prepare(`

@@ -1,3 +1,7 @@
+export function validPassword(value) {
+    return typeof value === "string" && !!value.trim() && Buffer.byteLength(value, "utf8") <= 72
+}
+
 export function normalizeEmail(email) {
     return email.trim().toLowerCase()
 }
@@ -49,6 +53,9 @@ export function validateAccountDetails(input) {
 export function validateRegistration(input) {
     const { values, fieldErrors } = validateAccountDetails(input)
     values.password = validatePassword(input?.password, fieldErrors)
+    if (values.password && !validPassword(values.password)) {
+        fieldErrors.password = "Enter a non-blank password of at most 72 UTF-8 bytes."
+    }
     return { values, fieldErrors }
 }
 

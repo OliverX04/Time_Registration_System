@@ -1,3 +1,4 @@
+import nodemailer from "nodemailer"
 import test, { before, after } from "node:test"
 import assert from "node:assert/strict"
 import fs from "node:fs"
@@ -15,6 +16,8 @@ let supervisorToken
 let internToken
 
 before(async () => {
+    process.env.MAIL_MODE = "off"
+    process.env.APP_BASE_URL = ""
     process.env.DATABASE_PATH = path.join(tempDir, "database.sqlite")
     process.env.JWT_SECRET = "internships-test-secret"
 
@@ -626,3 +629,30 @@ test("Supervisor cannot deactivate an intern with an unfinished task timer", asy
     assert.equal(timer.ended_at, null)
 })
 
+test("activation sends one sign-in notice and survives mail failure", async t => {
+    process.env.MAIL_MODE = "mailpit"
+    t.after(() => { process.env.MAIL_MODE = "off" })
+    const messages = []
+    t.mock.method(nodemailer, "createTransport", () => ({
+        async sendMail(mail) {
+            if (messages.length) throw new Error("offline")
+            messages.push(mail)
+        }
+    }))
+    for (const id of ["notify", "offline"]) {
+        addAccount(id, "INTERN")
+        db.prepare("UPDATE user_account SET is_enabled = 0 WHERE id = ?").run(id)
+    }
+    const success = await request("POST", "/internships/notify/activate")
+    assert.equal(success.status, 201)
+    assert.match(success.body.notification, /Mailpit/)
+    assert.equal(messages[0].to.address, "notify@example.com")
+    assert.ok(messages[0].text.includes(baseUrl + "/login"))
+    assert.equal((await request("POST", "/internships/notify/activate")).status, 409)
+    assert.equal(messages.length, 1)
+
+    const failed = await request("POST", "/internships/offline/activate")
+    assert.equal(failed.status, 201)
+    assert.match(failed.body.notification, /could not be confirmed/)
+    assert.equal(db.prepare("SELECT is_enabled FROM user_account WHERE id = 'offline'").pluck().get(), 1)
+})

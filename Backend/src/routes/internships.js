@@ -1,3 +1,5 @@
+import { notifyActivation } from "../services/emailService.js"
+import { trackDatabaseWork } from "../database/pendingWork.js"
 import express from "express"
 import db from "../database/db.js"
 import { requireAuth } from "../security/requireAuth.js"
@@ -211,7 +213,7 @@ internshipsRouter.get("/", requireSupervisor, (req, res) => {
     }) })
 })
 
-internshipsRouter.post("/:internId/activate", requireSupervisor, (req, res) => {
+internshipsRouter.post("/:internId/activate", requireSupervisor, trackDatabaseWork(async (req, res) => {
     const hasStartDate = req.body?.startDate !== undefined
     const startedAt = hasStartDate ? parseStartDate(req.body.startDate) : new Date().toISOString()
 
@@ -224,7 +226,7 @@ internshipsRouter.post("/:internId/activate", requireSupervisor, (req, res) => {
 
     const result = db.transaction(() => {
         const intern = db.prepare(`
-            SELECT id, role
+            SELECT id, role, email
             FROM user_account
             WHERE id = ?
         `).get(req.params.internId)
@@ -282,12 +284,17 @@ internshipsRouter.post("/:internId/activate", requireSupervisor, (req, res) => {
 
         return {
             status: 201,
+            email: intern.email,
             body: { message: "Intern activated successfully." }
         }
     }).immediate()
 
+    // Activation is already committed. A delivery failure must never undo it.
+    if (result.status === 201) {
+        result.body.notification = await notifyActivation(result.email, req.socket.server)
+    }
     res.status(result.status).send(result.body)
-})
+}))
 
 function hasOpenTimeSessions(internshipId) {
     const attendance = db.prepare(`

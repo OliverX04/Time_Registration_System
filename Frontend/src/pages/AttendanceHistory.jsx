@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
+import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import AppLayout from "../components/AppLayout.jsx"
 import { getAttendanceHistory } from "../services/attendanceService.js"
 import { getCurrentUser } from "../services/authService.js"
@@ -15,6 +16,7 @@ function AttendanceHistory() {
     const [requests, setRequests] = useState([])
     const pendingRequests = requests.filter((request) => request.status === "PENDING")
     const [version, setVersion] = useState(0)
+    useAutoRefresh(() => setVersion((current) => current + 1))
     const { state } = useLocation()
     const [newDecisions, setNewDecisions] = useState([])
     const userId = getCurrentUser()?.id
@@ -41,16 +43,11 @@ function AttendanceHistory() {
         }
 
         loadHistory()
-        const refresh = () => setVersion((current) => current + 1)
-        window.addEventListener("focus", refresh)
-        return () => {
-            cancelled = true
-            window.removeEventListener("focus", refresh)
-        }
+        return () => { cancelled = true }
     }, [version, userId])
 
     return (
-        <AppLayout>
+        <AppLayout readsDecisions>
             <div className="auth-card dashboard-card attendance-history-card">
                 <div className="attendance-history-heading">
                     <h1>Attendance history</h1>

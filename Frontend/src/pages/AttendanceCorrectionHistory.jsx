@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
+import { unseenAttendanceDecisions } from "../services/attendanceDecisions.js"
+import { getCurrentUser } from "../services/authService.js"
 import AppLayout from "../components/AppLayout.jsx"
 import { CorrectionDetails } from "../components/AttendanceCorrectionRequests.jsx"
 import { getAttendanceCorrectionRequests, getAttendanceHistory } from "../services/attendanceService.js"
@@ -10,17 +12,21 @@ export default function AttendanceCorrectionHistory({ supervisor = false }) {
     const [requests, setRequests] = useState(null)
     const [error, setError] = useState("")
 
+    const userId = getCurrentUser()?.id
+
     useEffect(() => {
         let active = true
         const load = supervisor ? getAttendanceCorrectionRequests(true) : getAttendanceHistory()
         load.then(
             ({ requests }) => {
-                if (active) setRequests(requests.filter((request) => request.status !== "PENDING"))
+                if (!active) return
+                setRequests(requests.filter((request) => request.status !== "PENDING"))
+                if (!supervisor) unseenAttendanceDecisions(requests, userId, true)
             },
             (err) => { if (active) setError(err.message) }
         )
         return () => { active = false }
-    }, [supervisor])
+    }, [supervisor, userId])
 
     return (
         <AppLayout>

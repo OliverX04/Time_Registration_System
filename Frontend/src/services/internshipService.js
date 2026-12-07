@@ -46,6 +46,8 @@ export async function getInterns() {
     return data.interns
 }
 
+export const supervisorCountsChanged = "supervisor-counts-changed"
+
 export async function getSupervisorSummary() {
     const response = await fetch(`${API_URL}/internships/summary`, {
         headers: { Authorization: `Bearer ${getToken()}` }

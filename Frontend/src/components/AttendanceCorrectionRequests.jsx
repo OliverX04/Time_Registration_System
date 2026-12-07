@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import useAutoRefresh from "../hooks/useAutoRefresh.js"
-import { attendanceQueueChanged, getAttendanceCorrectionRequests, reviewAttendanceCorrection } from "../services/attendanceService.js"
+import { supervisorCountsChanged } from "../services/internshipService.js"
+import { getAttendanceCorrectionRequests, reviewAttendanceCorrection } from "../services/attendanceService.js"
 
 export function CorrectionDetails({ request }) {
     const timestamp = (value) => value ? new Date(value).toLocaleString() : "Open"
@@ -31,7 +32,6 @@ export default function AttendanceCorrectionRequests({ onApproved, disabled, bus
                 if (active) {
                     setRequests(requests)
                     setLoadError("")
-                    window.dispatchEvent(new Event(attendanceQueueChanged))
                 }
             },
             (err) => { if (active) setLoadError(err.message) }
@@ -46,7 +46,7 @@ export default function AttendanceCorrectionRequests({ onApproved, disabled, bus
         try {
             await reviewAttendanceCorrection(request.id, decision)
             setRequests((current) => current.filter((item) => item.id !== request.id))
-            window.dispatchEvent(new Event(attendanceQueueChanged))
+            window.dispatchEvent(new Event(supervisorCountsChanged))
             if (decision === "APPROVED") onApproved(request.internId)
         } catch (err) {
             setError(err.message)
@@ -63,7 +63,13 @@ export default function AttendanceCorrectionRequests({ onApproved, disabled, bus
                     <Link className="attendance-history-link" to="corrections">View reviewed requests</Link>
                     <button className="attendance-action attendance-queue-reload" type="button"
                         aria-label="Refresh requests" title="Refresh requests" disabled={busy || (!requests && !loadError)}
-                        onClick={() => { setRequests(null); setError(""); setLoadError(""); setVersion((current) => current + 1) }}>
+                        onClick={() => {
+                            setRequests(null)
+                            setError("")
+                            setLoadError("")
+                            setVersion((current) => current + 1)
+                            window.dispatchEvent(new Event(supervisorCountsChanged))
+                        }}>
                         <span aria-hidden="true">↻</span>
                     </button>
                 </div>

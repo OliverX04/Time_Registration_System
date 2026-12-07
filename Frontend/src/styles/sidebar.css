@@ -75,6 +75,22 @@
     font-weight: 700;
 }
 
+.sidebar-interns {
+    display: flex;
+}
+
+.sidebar-activation-link {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    border-radius: 7px;
+    text-decoration: none;
+}
+
+.sidebar-activation-link:hover {
+    background-color: #e2e8f0;
+}
+
 .sidebar-link-with-badge {
     display: flex;
     align-items: center;
@@ -95,7 +111,7 @@
     line-height: 1;
 }
 
-.sidebar-link:focus-visible {
+.sidebar :is(a, button):focus-visible {
     outline: 3px solid #2563eb;
     outline-offset: 2px;
 }

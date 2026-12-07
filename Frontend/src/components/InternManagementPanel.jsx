@@ -2,10 +2,11 @@ import PresenceSchedule from "./PresenceSchedule.jsx"
 import "../styles/internManagement.css"
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react"
-import { Link, useSearchParams } from "react-router-dom"
+import { Link, useLocation, useSearchParams } from "react-router-dom"
 import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import {
     getInterns,
+    supervisorCountsChanged,
     activateIntern,
     deactivateIntern,
     updateProjectAssignment
@@ -20,6 +21,14 @@ function InternManagementPanel() {
     const [busy, setBusy] = useState(false)
     const [projects, setProjects] = useState([])
     const [message, setMessage] = useState("")
+    const feedback = useRef(null)
+    const showActivationResult = useRef(false)
+    useEffect(() => {
+        if (message && showActivationResult.current) {
+            feedback.current?.scrollIntoView({ block: "nearest" })
+            showActivationResult.current = false
+        }
+    }, [message])
     const [search, setSearch] = useState("")
     const [filters, setFilters] = useSearchParams()
     const requestedStatus = filters.get("status")
@@ -35,6 +44,15 @@ function InternManagementPanel() {
     const [activationCandidate, setActivationCandidate] = useState(null)
     const [activationStartDate, setActivationStartDate] = useState("")
     const [activationError, setActivationError] = useState("")
+
+    // Opening the badge on this same page must also clear any local search and pagination.
+    const location = useLocation()
+    const [lastBadgeVisit, setLastBadgeVisit] = useState(null)
+    if (location.state?.showAwaiting && location.key !== lastBadgeVisit) {
+        setLastBadgeVisit(location.key)
+        setSearch("")
+        setPage(1)
+    }
 
     const filteredInterns = useMemo(() => {
         const normalizedSearch = search.trim().toLocaleLowerCase()
@@ -125,9 +143,11 @@ function InternManagementPanel() {
         setBusy(true)
         setActivationError("")
         try {
-            await activateIntern(activationCandidate.id, activationStartDate)
+            const { notification } = await activateIntern(activationCandidate.id, activationStartDate)
+            window.dispatchEvent(new Event(supervisorCountsChanged))
+            showActivationResult.current = true
             setActivationCandidate(null)
-            setMessage(`${activationCandidate.firstName} ${activationCandidate.lastName} was activated.`)
+            setMessage(`${activationCandidate.firstName} ${activationCandidate.lastName} was activated. ${notification ?? ""}`)
         } catch (err) {
             setActivationError(err.fieldErrors?.startDate || err.message)
         } finally {
@@ -151,6 +171,7 @@ function InternManagementPanel() {
 
         try {
             await deactivateIntern(deactivationCandidate.id, deactivationOutcome)
+            window.dispatchEvent(new Event(supervisorCountsChanged))
             setMessage(`Internship ended for ${deactivationCandidate.firstName} ${deactivationCandidate.lastName}.`)
             setDeactivationCandidate(null)
         } catch (err) {
@@ -213,7 +234,7 @@ function InternManagementPanel() {
                     {error}
                 </p>
             )}
-            {message && <p role="status">{message}</p>}
+            {message && <p ref={feedback} className="success-message" role="status">{message}</p>}
 
 
 

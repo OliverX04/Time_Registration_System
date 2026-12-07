@@ -20,8 +20,6 @@ export function submitAttendanceCorrection(values) {
     })
 }
 
-export const attendanceQueueChanged = "attendance-queue-changed"
-
 export function getAttendanceCorrectionRequests(reviewed = false) {
     return attendanceRequest(`/attendance/management/correction-requests${reviewed ? "?reviewed=true" : ""}`)
 }

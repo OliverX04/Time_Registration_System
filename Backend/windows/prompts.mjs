@@ -35,7 +35,8 @@ export async function yes(label) {
 }
 
 export async function chooseHost() {
-    console.log("\nN  Only this PC can open the app. Gmail still works.")
+    console.log("\nN  Only this PC can open the app. Email can still be sent.")
+    console.log("   Open invitation and password reset links on this PC.")
     console.log("Y  Other devices can connect on reachable networks. Use a trusted network and test accounts over HTTP.")
     console.log("   Sign in on this PC and copy the login link from Supervisor home.")
     return await yes("Allow network access?") ? "0.0.0.0" : "127.0.0.1"

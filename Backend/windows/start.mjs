@@ -19,7 +19,12 @@ server.once("listening", async () => {
         .on("error", () => console.log("Open the address above in your browser."))
 
     if (address.startsWith("127.") || address === "::1") {
-        console.log("Only this PC can connect. To share, stop the server and run Configure network.cmd.")
+        if (process.env.APP_BASE_URL) {
+            console.log("Account emails use APP_BASE_URL. Check that recipients can open that address.")
+        } else {
+            console.log("Only this PC can open the app, including invitation and password reset links.")
+            console.log("To share, stop the server and run Configure network.cmd.")
+        }
         return
     }
     try {

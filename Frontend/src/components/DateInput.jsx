@@ -2,7 +2,7 @@ import { useId, useRef, useState } from "react"
 import { formatDate, parseDateInput } from "../services/dateFormat.js"
 import "../styles/dateInput.css"
 
-export default function DateInput({ value, defaultValue = "", onChange, onValidityChange, name, min, max, showErrorOnBlur, ...inputProps }) {
+export default function DateInput({ value, defaultValue = "", onChange, name, min, max, showErrorOnBlur, onValidityChange, ...inputProps }) {
     const [internalValue, setInternalValue] = useState(defaultValue)
     const [draft, setDraft] = useState(null)
     const [showError, setShowError] = useState(false)
@@ -17,9 +17,9 @@ export default function DateInput({ value, defaultValue = "", onChange, onValidi
     const canOpenCalendar = typeof HTMLInputElement !== "undefined" && typeof HTMLInputElement.prototype.showPicker === "function"
 
     function updateText(nextText) {
-        const invalid = validateDate(nextText, min, max)
-        onValidityChange?.(!invalid)
-        if (invalid) {
+        const valid = !validateDate(nextText, min, max)
+        onValidityChange?.(valid)
+        if (!valid) {
             setDraft({ source: date, text: nextText })
             return
         }
@@ -61,6 +61,7 @@ export default function DateInput({ value, defaultValue = "", onChange, onValidi
                         onClick={openCalendar}>▦</button>
                 </>}
             </div>
+            {showErrorOnBlur && error && !visibleError && <small>Enter a date in DD/MM/YYYY format.</small>}
             {visibleError && <small className="date-input-error" id={errorId} role="alert">{error}</small>}
         </>
     )

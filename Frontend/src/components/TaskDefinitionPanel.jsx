@@ -54,17 +54,13 @@ function TaskDefinitionPanel({ user }) {
     const [isHistoryLoading, setIsHistoryLoading] = useState(false)
     const [historyError, setHistoryError] = useState("")
     const historyRequestId = useRef(0)
-    const [editingTaskId, setEditingTaskId] = useState("")
-    const [showCreateForm, setShowCreateForm] = useState(false)
-    const [createTitle, setCreateTitle] = useState("")
-    const [createDescription, setCreateDescription] = useState("")
-    const [editTitle, setEditTitle] = useState("")
-    const [editDescription, setEditDescription] = useState("")
+    // Keep each editor with its project or task when the user switches lists.
+    const [editors, setEditors] = useState({})
     const [drafts, setDrafts] = useState({})
     const [notes, setNotes] = useState({})
     const pendingNotes = Object.values(notes).filter(note => note.status !== "saved")
     const hasTimes = Object.values(drafts).some(draft => draft.start || draft.end)
-    useUnsavedChanges(hasTimes || pendingNotes.length > 0)
+    useUnsavedChanges(hasTimes || pendingNotes.length > 0 || Object.values(editors).some(hasEdits))
     const [isLoading, setIsLoading] = useState(true)
     const [busyAction, setBusyAction] = useState("")
     const [refreshFailed, setRefreshFailed] = useState(false)
@@ -75,6 +71,8 @@ function TaskDefinitionPanel({ user }) {
         ? projects.find((project) => project.id === requestedProject)
         : projects.find((project) => project.id === defaultProjectId) ?? projects[0]
     const selectedProjectId = selectedProject?.id || ""
+    const createKey = `new-${selectedProjectId}`
+    const createForm = editors[createKey]
     const isAssignmentFilterActive = userRole === "INTERN" && filters.get("assigned") === "1"
     const visibleTasks = tasks.filter((task) => task.projectId === selectedProjectId
         && (!isAssignmentFilterActive || assignments.some((assignment) => assignment.taskId === task.id)))
@@ -119,10 +117,6 @@ function TaskDefinitionPanel({ user }) {
             setTaskHistory(null)
             setIsHistoryLoading(false)
             setHistoryError("")
-            setEditingTaskId("")
-            setShowCreateForm(false)
-            setCreateTitle("")
-            setCreateDescription("")
             if (!selectedProjectId) {
                 setLoadingTasks(false)
                 return
@@ -187,7 +181,6 @@ function TaskDefinitionPanel({ user }) {
         historyRequestId.current = requestId
         setHistoryTaskId(task.id)
         setExpandedTaskId("")
-        setEditingTaskId("")
         setTaskHistory(null)
         setHistoryError("")
         setIsHistoryLoading(true)
@@ -228,16 +221,14 @@ function TaskDefinitionPanel({ user }) {
         setBusyAction("create")
 
         try {
-            const task = await createProjectTask(selectedProjectId, createTitle, createDescription)
+            const task = await createProjectTask(selectedProjectId, createForm.title, createForm.description)
             setTasks((current) => [...current, {
                 ...task,
                 createdByFirstName: user.firstName,
                 createdByLastName: user.lastName,
                 createdByRole: userRole
             }].sort(compareTasks))
-            setCreateTitle("")
-            setCreateDescription("")
-            setShowCreateForm(false)
+            closeEditor(createKey)
             if (isAssignmentFilterActive) {
                 const next = new URLSearchParams(filters)
                 next.delete("assigned")
@@ -252,14 +243,34 @@ function TaskDefinitionPanel({ user }) {
         }
     }
 
+    function openEditor(key, task) {
+        const title = task?.title ?? ""
+        const description = task?.description ?? ""
+        setEditors(current => ({ ...current, [key]: { title, description, original: { title, description } } }))
+    }
+
+    function changeEditor(key, changes) {
+        setEditors(current => ({ ...current, [key]: { ...current[key], ...changes } }))
+    }
+
+    function closeEditor(key) {
+        setEditors(current => {
+            const next = { ...current }
+            delete next[key]
+            return next
+        })
+    }
+
+    function cancelEditor(key) {
+        if (!hasEdits(editors[key]) || window.confirm("Discard changes to this task?")) closeEditor(key)
+    }
+
     function startEditing(task) {
         clearMessages()
-        setEditingTaskId(task.id)
+        openEditor(task.id, task)
         setExpandedTaskId("")
         setHistoryTaskId("")
         setTaskHistory(null)
-        setEditTitle(task.title)
-        setEditDescription(task.description)
     }
 
     async function handleEditTask(event, task) {
@@ -269,9 +280,10 @@ function TaskDefinitionPanel({ user }) {
         setBusyAction(`edit-${task.id}`)
 
         try {
-            const updatedTask = await updateProjectTask(task.projectId, task.id, editTitle, editDescription)
+            const { title, description } = editors[task.id]
+            const updatedTask = await updateProjectTask(task.projectId, task.id, title, description)
             setTasks((current) => current.map((item) => item.id === task.id ? updatedTask : item).sort(compareTasks))
-            setEditingTaskId("")
+            closeEditor(task.id)
             setSuccess("Task updated.")
         } catch (err) {
             setError(err.message)
@@ -323,7 +335,6 @@ function TaskDefinitionPanel({ user }) {
             await joinTask(task.id)
             await refreshAssignments()
             setHistoryTaskId("")
-            setEditingTaskId("")
             setExpandedTaskId(task.id)
             setSuccess("You joined the task.")
         } catch (err) {
@@ -480,18 +491,19 @@ function TaskDefinitionPanel({ user }) {
                     <button
                         className="project-action project-action-primary"
                         type="button"
-                        onClick={() => setShowCreateForm((current) => !current)}
+                        disabled={Boolean(busyAction)}
+                        onClick={() => createForm ? cancelEditor(createKey) : openEditor(createKey)}
                     >
-                        {showCreateForm ? "Cancel" : "Create task"}
+                        {createForm ? "Cancel" : "Create task"}
                     </button>
 
-                    {showCreateForm && (
+                    {createForm && (
                         <form className="task-inline-form" onSubmit={handleCreateTask}>
                             <TaskFields
-                                title={createTitle}
-                                description={createDescription}
-                                setTitle={setCreateTitle}
-                                setDescription={setCreateDescription}
+                                title={createForm.title}
+                                description={createForm.description}
+                                setTitle={title => changeEditor(createKey, { title })}
+                                setDescription={description => changeEditor(createKey, { description })}
                                 disabled={Boolean(busyAction)}
                                 prefix="create"
                             />
@@ -508,6 +520,7 @@ function TaskDefinitionPanel({ user }) {
                     ) : (
                         <ul className="task-workspace-list">
                             {visibleTasks.map((task) => {
+                                const editForm = editors[task.id]
                                 const taskAssignments = assignments.filter((assignment) => assignment.taskId === task.id)
                                 const ownAssignment = isSupervisor ? null : taskAssignments[0]
                                 const canEdit = isSupervisor || task.createdByRole === "INTERN"
@@ -516,19 +529,19 @@ function TaskDefinitionPanel({ user }) {
                                 return (
                                     <li className="task-workspace-row" key={task.id}
                                         ref={task.id === createdTaskId ? createdRow : null} tabIndex={-1}>
-                                        {editingTaskId === task.id ? (
+                                        {editForm ? (
                                             <form className="task-inline-form" onSubmit={(event) => handleEditTask(event, task)}>
                                                 <TaskFields
-                                                    title={editTitle}
-                                                    description={editDescription}
-                                                    setTitle={setEditTitle}
-                                                    setDescription={setEditDescription}
+                                                    title={editForm.title}
+                                                    description={editForm.description}
+                                                    setTitle={title => changeEditor(task.id, { title })}
+                                                    setDescription={description => changeEditor(task.id, { description })}
                                                     disabled={Boolean(busyAction)}
                                                     prefix={`edit-${task.id}`}
                                                 />
                                                 <div className="task-row-actions">
                                                     <button className="project-action project-action-primary" type="submit" disabled={Boolean(busyAction)}>Save</button>
-                                                    <button className="project-action" type="button" disabled={Boolean(busyAction)} onClick={() => setEditingTaskId("")}>Cancel</button>
+                                                    <button className="project-action" type="button" disabled={Boolean(busyAction)} onClick={() => cancelEditor(task.id)}>Cancel</button>
                                                 </div>
                                             </form>
                                         ) : (
@@ -563,7 +576,6 @@ function TaskDefinitionPanel({ user }) {
                                                         aria-expanded={expandedTaskId === task.id}
                                                         onClick={() => {
                                                             clearMessages()
-                                                            setEditingTaskId("")
                                                             setHistoryTaskId("")
                                                             setTaskHistory(null)
                                                             setExpandedTaskId((current) => current === task.id ? "" : task.id)
@@ -579,7 +591,7 @@ function TaskDefinitionPanel({ user }) {
                                             </>
                                         )}
 
-                                        {expandedTaskId === task.id && editingTaskId !== task.id && (isSupervisor || ownAssignment) && (
+                                        {expandedTaskId === task.id && !editForm && (isSupervisor || ownAssignment) && (
                                             <div className="task-manage-panel">
                                                 {isSupervisor ? (
                                                     <SupervisorTaskManager
@@ -606,7 +618,7 @@ function TaskDefinitionPanel({ user }) {
                                             </div>
                                         )}
 
-                                        {historyTaskId === task.id && editingTaskId !== task.id && (
+                                        {historyTaskId === task.id && !editForm && (
                                             <TaskHistoryPanel
                                                 history={taskHistory}
                                                 isLoading={isHistoryLoading}
@@ -625,6 +637,10 @@ function TaskDefinitionPanel({ user }) {
             )}
         </section>
     )
+}
+
+function hasEdits(form) {
+    return form.title !== form.original.title || form.description !== form.original.description
 }
 
 function TaskFields({ title, description, setTitle, setDescription, disabled, prefix }) {

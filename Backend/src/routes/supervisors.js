@@ -1,3 +1,6 @@
+import { accountOrigins, configuredOrigin, selectOrigin } from "../services/accountLinks.js"
+import { sendInvitation } from "../services/emailService.js"
+import { mailSettings } from "../services/mailTransport.js"
 import { getNetworkLinks } from "../services/networkLinks.js"
 import { createHash, randomBytes } from "node:crypto"
 import express from "express"
@@ -29,10 +32,16 @@ function pendingInvitation(hash) {
     `).get(hash, new Date().toISOString())
 }
 
-supervisorsRouter.get("/network-links", requireAuth, async (req, res) => {
+function requireSupervisor(req, res, next) {
     res.set("Cache-Control", "no-store")
     const supervisor = db.prepare("SELECT 1 FROM user_account WHERE id = ? AND role = 'SUPERVISOR' AND is_enabled = 1").get(req.user.id)
-    if (!supervisor) return res.sendStatus(403)
+    if (!supervisor) return res.status(403).json({ error: "Supervisor access required." })
+    next()
+}
+
+supervisorsRouter.get("/network-links", requireAuth, requireSupervisor, async (req, res) => {
+    const configured = configuredOrigin()
+    if (configured) return res.json({ localOnly: false, links: [{ name: "Application", url: configured + "/login" }] })
 
     // Only the host needs adapter discovery. Other devices already have a working address.
     if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)) {
@@ -43,13 +52,19 @@ supervisorsRouter.get("/network-links", requireAuth, async (req, res) => {
     res.json({ localOnly, links: localOnly ? [] : await getNetworkLinks(address, port) })
 })
 
-supervisorsRouter.post("/invitations", requireAuth, (req, res) => {
-    if (typeof req.user?.id !== "string") return res.status(401).json({ error: "Unauthorized" })
-    const issuer = db.prepare("SELECT 1 FROM user_account WHERE id = ? AND role = 'SUPERVISOR' AND is_enabled = 1").get(req.user.id)
-    if (!issuer) return res.status(403).json({ error: "Only enabled Supervisors can invite another Supervisor." })
+supervisorsRouter.get("/invitation-options", requireAuth, requireSupervisor, async (req, res) => {
+    const { mode, options } = mailSettings()
+    const origins = options ? await accountOrigins(req.socket.server) : []
+    res.json({ mode: options ? mode : "off", origins })
+})
 
+supervisorsRouter.post("/invitations", requireAuth, requireSupervisor, trackDatabaseWork(async (req, res) => {
     const { values, fieldErrors } = validateAccountDetails(req.body)
     if (Object.keys(fieldErrors).length) return res.status(400).json({ error: "Check the highlighted fields.", fieldErrors })
+    const { mode, options } = mailSettings()
+    const automatic = req.body.sendEmail !== false && Boolean(options)
+    const origins = automatic || req.body.origin ? await accountOrigins(req.socket.server) : []
+    const origin = selectOrigin(origins, req.body.origin)
     if (db.prepare("SELECT 1 FROM user_account WHERE email = ?").get(values.email)) {
         return res.status(409).json({ ...existingAccount, fieldErrors: { email: existingAccount.error } })
     }
@@ -63,8 +78,18 @@ supervisorsRouter.post("/invitations", requireAuth, (req, res) => {
             first_name = excluded.first_name, last_name = excluded.last_name, token_hash = excluded.token_hash,
             expires_at = excluded.expires_at, used_at = NULL
     `).run(req.user.id, values.firstName, values.lastName, values.email, tokenHash(token), expiresAt)
-    res.set("Cache-Control", "no-store").status(201).json({ email: values.email, token, expiresAt })
-})
+    // The invitation remains usable even if the mail provider is unavailable.
+    let delivery = automatic ? "unavailable" : "manual"
+    if (automatic && origin) {
+        try {
+            await sendInvitation(values.email, origin, token)
+            delivery = mode === "mailpit" ? "mailpit" : "sent"
+        } catch {
+            delivery = "failed"
+        }
+    }
+    res.status(201).json({ email: values.email, token, expiresAt, delivery, origin })
+}))
 
 supervisorsRouter.post("/invitations/check", (req, res) => {
     res.set("Cache-Control", "no-store")

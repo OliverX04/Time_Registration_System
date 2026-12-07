@@ -82,7 +82,7 @@ Public registration has four fields: first name, last name, email and password. 
 
 Validation runs in the browser for quick feedback and on the server for enforcement. Any non-empty password is accepted for now, including short passwords. Passwords are not trimmed. Registration and first-Supervisor setup store salted bcrypt hashes with a cost of 10; login compares the entered password against that hash. Bcrypt considers only the first 72 bytes of a password. Password strength rules and a possible move to Argon2 are separate tasks.
 
-Public registration creates an Intern account that can sign in once a Supervisor activates the internship. To add another Supervisor, open **Invite Supervisor** and share the setup link privately with the recipient. The link works once and expires after 24 hours. The recipient chooses their own password.
+Public registration creates an Intern account that can sign in once a Supervisor activates the internship. To add another Supervisor, open **Invite Supervisor**, check the recipient and address, then send the invitation. Mailpit captures test invitations locally. When delivery is disabled or fails, copy the same private link. Creating another invitation for the same email replaces the previous one. The link works once and expires after 24 hours. The recipient chooses their own password.
 
 ## Project management
 
@@ -93,6 +93,8 @@ Archiving sets `archived_at`. It removes the project from the default active lis
 Project-management requests check the user's current account and role in the database, as well as their JWT. An old Supervisor token does not give project-management access after that account is disabled, deleted or demoted.
 
 On **Interns**, a Supervisor can add several active projects to the same Intern. Select a project and choose **Add project**. To end one membership, use **End** beside that project and confirm. This closes the Intern's task assignments in that project and preserves their recorded hours. Their other memberships stay active. On Intern Home, each project links to its assigned tasks. Interns with several projects can also switch between them on **Tasks**.
+
+For a permanent installation, set `APP_BASE_URL` in `Backend/.env` to the approved HTTPS address (scheme and host, optionally a port), then restart. Without it the server checks local network addresses. Mailpit can use a host-only link for testing. Do not use HTTP for real account credentials.
 
 ### Project API
 

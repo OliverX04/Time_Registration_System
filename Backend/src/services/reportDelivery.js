@@ -1,18 +1,8 @@
-import { createTransport, mailSettings } from "./mailTransport.js"
+import { sendEmail } from "./emailService.js"
+import { mailSettings } from "./mailTransport.js"
 import db from "../database/db.js"
 import { copenhagenDate, copenhagenTimestamp } from "../validation/internshipDates.js"
 import { getReportSettings, previewReport } from "./attendanceReports.js"
-
-async function sendEmail(to, subject, text) {
-    const { options, from } = mailSettings()
-    if (!options) throw new Error("Email is not configured.")
-    const transport = createTransport(options)
-    await transport.sendMail({
-        from: { name: "Time Registration", address: from },
-        to: { name: "", address: to },
-        subject, text
-    })
-}
 
 export function sendTestEmail(to) {
     return sendEmail(to, "Time Registration test email",

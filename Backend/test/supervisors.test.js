@@ -1,3 +1,4 @@
+import nodemailer from "nodemailer"
 
 import test, { before, after } from "node:test"
 import assert from "node:assert/strict"
@@ -19,6 +20,8 @@ let supervisorToken
 let internToken
 
 before(async () => {
+    process.env.MAIL_MODE = "off"
+    process.env.APP_BASE_URL = ""
     process.env.DATABASE_PATH = databasePath
     process.env.JWT_SECRET = "supervisor-tests-only-secret"
 
@@ -192,6 +195,33 @@ test("only a Supervisor can see whether this installation is local", async () =>
     const response = await fetch(url, { headers: { Authorization: supervisorToken } })
     assert.equal(response.status, 200)
     assert.deepEqual(await response.json(), { localOnly: true, links: [] })
+})
+
+test("invitations use the server address and keep the same private link if sending fails", async t => {
+    process.env.MAIL_MODE = "mailpit"
+    t.after(() => { process.env.MAIL_MODE = "off" })
+    const messages = []
+    t.mock.method(nodemailer, "createTransport", () => ({
+        async sendMail(message) {
+            if (messages.length) throw new Error("Mail unavailable")
+            messages.push(message)
+        }
+    }))
+    const issue = (email, options = {}) => request(invitationRoute, { ...registration(email), ...options }, supervisorToken)
+    const sent = await issue("sent@example.test")
+    assert.equal(sent.body.delivery, "mailpit")
+    assert.equal(messages[0].to.address, sent.body.email)
+    assert.ok(messages[0].text.includes(baseUrl + "/accept-invitation#" + sent.body.token))
+
+    const failed = await issue("fallback@example.test")
+    assert.equal(failed.body.delivery, "failed")
+    assert.equal((await request(invitationRoute + "/check", { token: failed.body.token })).response.status, 200)
+    const manual = await issue("manual@example.test", { sendEmail: false })
+    assert.equal(manual.body.delivery, "manual")
+    const unknown = await issue("other@example.test", { origin: "https://unrelated.example" })
+    assert.equal(unknown.body.delivery, "unavailable")
+    assert.equal(unknown.body.origin, null)
+    assert.equal(messages.length, 1)
 })
 
 test("disabled Supervisors cannot register another Supervisor", async () => {

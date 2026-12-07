@@ -482,3 +482,16 @@
         width: 100%;
     }
 }
+
+.invitation-delivery {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    font-size: 15px;
+}
+
+.invitation-hint {
+    color: #475569;
+    font-size: 14px;
+    line-height: 1.5;
+}

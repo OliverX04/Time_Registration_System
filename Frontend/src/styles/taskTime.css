@@ -20,7 +20,7 @@
 
 .task-toolbar h2 {
     margin: 0 0 6px;
-    color: #1f2937;
+    color: var(--ink);
 }
 
 .task-toolbar .task-helper,
@@ -37,17 +37,17 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    color: #374151;
-    font-size: 14px;
+    color: var(--ink);
+    font-size: var(--small);
     cursor: pointer;
 }
 
 .task-inline-form {
     margin-top: 18px;
     padding: 18px;
-    border: 1px solid #dbe3ee;
+    border: 1px solid var(--divider);
     border-radius: 8px;
-    background: #f9fafb;
+    background: var(--subtle);
 }
 
 .task-inline-form .auth-button {
@@ -66,7 +66,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 18px;
     padding: 18px 0;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--divider);
 }
 
 .task-workspace-row > .task-inline-form,
@@ -77,9 +77,9 @@
 .task-history-panel {
     grid-column: 1 / -1;
     padding: 18px;
-    border: 1px solid #dbe3ee;
+    border: 1px solid var(--divider);
     border-radius: 8px;
-    background: #f9fafb;
+    background: var(--subtle);
 }
 
 .task-history-summary {
@@ -94,19 +94,19 @@
     gap: 4px;
     min-width: 140px;
     padding: 12px 14px;
-    border: 1px solid #dbe3ee;
+    border: 1px solid var(--divider);
     border-radius: 8px;
     background: #fff;
 }
 
 .task-history-summary span,
 .task-history-day-heading p {
-    color: #6b7280;
-    font-size: 13px;
+    color: var(--muted);
+    font-size: var(--small);
 }
 
 .task-history-summary strong {
-    color: #1f2937;
+    color: var(--ink);
 }
 
 .task-history-day + .task-history-day {
@@ -128,12 +128,12 @@
 }
 
 .task-history-day-heading h3 {
-    color: #1f2937;
-    font-size: 15px;
+    color: var(--ink);
+    font-size: var(--body);
 }
 
 .task-history-entry-list {
-    border-top: 1px solid #e5e7eb;
+    border-top: 1px solid var(--divider);
 }
 
 .task-history-entry {
@@ -142,9 +142,9 @@
     align-items: center;
     gap: 12px;
     padding: 10px 4px;
-    border-bottom: 1px solid #e5e7eb;
-    color: #4b5563;
-    font-size: 14px;
+    border-bottom: 1px solid var(--divider);
+    color: var(--muted);
+    font-size: var(--small);
 }
 
 .task-history-entry > .task-time-correction {
@@ -160,11 +160,11 @@
 .task-history-entry-time > .project-action {
     flex: none;
     padding: 3px 8px;
-    font-size: 12px;
+    font-size: 0.8125rem;
 }
 
 .task-history-entry strong {
-    color: #1f2937;
+    color: var(--ink);
 }
 
 .task-workspace-row > .task-inline-form {
@@ -182,8 +182,8 @@
 }
 
 .task-row-heading strong {
-    color: #1f2937;
-    font-size: 17px;
+    color: var(--ink);
+    font-size: 1.0625rem;
 }
 
 .task-row-summary p,
@@ -191,16 +191,16 @@
 .task-intern-list small {
     display: block;
     margin: 7px 0 0;
-    color: #6b7280;
+    color: var(--muted);
     white-space: pre-wrap;
 }
 
 .task-assigned-badge {
     padding: 3px 8px;
     border-radius: 999px;
-    color: #166534;
+    color: var(--success);
     background: #dcfce7;
-    font-size: 12px;
+    font-size: 0.8125rem;
     font-weight: 700;
 }
 
@@ -218,8 +218,8 @@
 
 .task-manage-panel h3 {
     margin: 0 0 12px;
-    color: #1f2937;
-    font-size: 16px;
+    color: var(--ink);
+    font-size: var(--body);
 }
 
 .task-intern-list {
@@ -255,7 +255,7 @@
 .task-intern-list li {
     justify-content: space-between;
     padding: 12px 0;
-    border-bottom: 1px solid #dbeafe;
+    border-bottom: 1px solid var(--selected);
 }
 
 .task-intern-list li:last-child {
@@ -276,14 +276,14 @@
 .task-note-editor small,
 .recent-project {
     display: block;
-    color: var(--muted, #516379);
+    color: var(--muted);
     line-height: 1.5;
 }
 
 .task-note-editor textarea {
     width: 100%;
     padding: 10px;
-    border: 1px solid var(--border, #cbd5e1);
+    border: 1px solid var(--border);
     border-radius: 6px;
     font: inherit;
     resize: vertical;
@@ -309,7 +309,7 @@
 .task-time-inline .form-group,
 .task-note-editor label {
     font-weight: 600;
-    color: var(--ink, #172b42);
+    color: var(--ink);
     gap: 6px;
 }
 
@@ -333,7 +333,7 @@
 
 .task-save-row output,
 .home-today {
-    color: var(--ink, #172b42);
+    color: var(--ink);
 }
 
 .home-today {
@@ -344,12 +344,12 @@
     width: fit-content;
     padding-block: 10px;
     cursor: pointer;
-    color: var(--muted, #516379);
+    color: var(--muted);
 }
 
 .task-leave-button {
     width: fit-content;
-    color: #b91c1c;
+    color: var(--danger);
 }
 
 .task-list-empty {
@@ -371,10 +371,12 @@
     }
 
     .task-row-actions {
+        flex-wrap: wrap;
         align-self: stretch;
     }
 
     .task-row-actions .project-action {
-        flex: 1;
+        flex: 1 0 auto;
+        overflow-wrap: normal;
     }
 }

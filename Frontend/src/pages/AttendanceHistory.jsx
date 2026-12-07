@@ -109,17 +109,17 @@ function AttendanceHistory() {
 
                                     {group.sessions.map((session) => (
                                         <article className="attendance-entry" key={session.id}>
-                                            <p aria-label={`Check-in: ${formatTime(session.checkedInAt)}`}>
-                                                <span className="attendance-entry-label" aria-hidden="true">Check-in</span>
+                                            <p>
+                                                <span className="attendance-entry-label">Check-in</span>
                                                 <strong>{formatTime(session.checkedInAt)}</strong>
                                             </p>
-                                            <p aria-label={`Check-out: ${session.checkedOutAt ? formatTime(session.checkedOutAt) : "Not checked out"}`}>
-                                                <span className="attendance-entry-label" aria-hidden="true">Check-out</span>
-                                                <strong>{session.checkedOutAt ? formatTime(session.checkedOutAt) : "—"}</strong>
+                                            <p>
+                                                <span className="attendance-entry-label">Check-out</span>
+                                                <strong>{session.checkedOutAt ? formatTime(session.checkedOutAt) : "Still in"}</strong>
                                             </p>
-                                            <p aria-label={`Duration: ${session.checkedOutAt ? formatDuration(session) : "Not available"}`}>
-                                                <span className="attendance-entry-label" aria-hidden="true">Duration</span>
-                                                <strong>{session.checkedOutAt ? formatDuration(session) : "—"}</strong>
+                                            <p>
+                                                <span className="attendance-entry-label">Duration</span>
+                                                <strong>{session.checkedOutAt ? formatDuration(session) : "In progress"}</strong>
                                             </p>
                                             <div>
                                                 <span className="attendance-entry-label">Status</span>

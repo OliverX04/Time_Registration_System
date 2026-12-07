@@ -1,4 +1,7 @@
 :root {
+    --small: 0.875rem;
+    --body: 1rem;
+    --section: 1.25rem;
     --ink: #172b42;
     --muted: #516379;
     --primary: #2055b5;
@@ -40,7 +43,7 @@ h1 {
 }
 
 h2 {
-    font-size: 1.25rem;
+    font-size: var(--section);
 }
 
 h3 {
@@ -79,6 +82,15 @@ input::placeholder, textarea::placeholder {
 :focus-visible {
     outline: 3px solid var(--primary);
     outline-offset: 3px;
+}
+
+/* Route changes focus the heading for screen readers. Mark it more quietly than a button. */
+#main-content h1[tabindex="-1"]:focus-visible {
+    outline: none;
+    text-decoration: underline;
+    text-decoration-color: var(--primary);
+    text-underline-offset: 0.18em;
+    text-decoration-thickness: 2px;
 }
 
 table, time, input[type="time"], input[type="date"] {

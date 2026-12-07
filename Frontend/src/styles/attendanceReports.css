@@ -1,6 +1,6 @@
 .attendance-reports {
     max-width: 980px;
-    color: #1f2937;
+    color: var(--ink);
 }
 
 .report-columns {
@@ -67,9 +67,9 @@
 
 .report-notice, .report-preview, .report-columns .report-skip {
     padding: 16px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--divider);
     border-radius: 8px;
-    background: #f8fafc;
+    background: var(--subtle);
     margin-bottom: 16px;
 }
 

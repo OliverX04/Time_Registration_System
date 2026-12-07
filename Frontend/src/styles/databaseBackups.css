@@ -1,6 +1,6 @@
 .backup-picker {
     margin-bottom: 12px;
-    border: 1px solid #d1d5db;
+    border: 1px solid var(--border);
     border-radius: 7px;
 }
 
@@ -22,7 +22,7 @@
     align-items: center;
     gap: 8px;
     padding: 4px 8px 4px 12px;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid var(--divider);
 }
 
 .backup-list label {
@@ -41,8 +41,8 @@
     border: 0;
     border-radius: 6px;
     background: transparent;
-    color: #b91c1c;
-    font-size: 20px;
+    color: var(--danger);
+    font-size: var(--section);
     cursor: pointer;
 }
 

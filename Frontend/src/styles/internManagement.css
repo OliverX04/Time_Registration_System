@@ -1,9 +1,9 @@
 .intern-error-message {
     background-color: #fde8e8;
-    color: #b91c1c;
+    color: var(--danger);
     padding: 12px 16px;
     border-radius: 6px;
-    font-size: 14px;
+    font-size: var(--small);
     margin: 12px 0;
 }
 
@@ -19,9 +19,9 @@
     box-sizing: border-box;
     width: min(calc(100% - 40px), 440px);
     padding: 0;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--divider);
     border-radius: 12px;
-    color: var(--ink, #172b42);
+    color: var(--ink);
     background: white;
     box-shadow: 0 20px 60px rgb(15 23 42 / 24%);
 }
@@ -44,13 +44,13 @@
 
 .intern-dialog p,
 .intern-dialog small {
-    color: var(--muted, #516379);
+    color: var(--muted);
     line-height: 1.5;
 }
 
 .intern-dialog label {
-    color: #374151;
-    font-size: 13px;
+    color: var(--ink);
+    font-size: var(--small);
     font-weight: 600;
 }
 
@@ -60,22 +60,22 @@
     width: 100%;
     min-height: 40px;
     padding: 8px 10px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--border);
     border-radius: 6px;
     background: white;
     font: inherit;
 }
 
 .intern-dialog .intern-error-message {
-    color: #b91c1c;
+    color: var(--danger);
 }
 
 .intern-dialog-cancel {
     padding: 8px 14px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--border);
     border-radius: 6px;
     background: #fff;
-    color: #334155;
+    color: var(--ink);
     font: inherit;
     cursor: pointer;
 }
@@ -125,8 +125,8 @@
 .intern-list-controls label {
     display: grid;
     gap: 6px;
-    color: #374151;
-    font-size: 13px;
+    color: var(--ink);
+    font-size: var(--small);
     font-weight: 600;
 }
 
@@ -135,10 +135,10 @@
     min-height: 38px;
     min-width: 220px;
     padding: 7px 10px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--border);
     border-radius: 6px;
     background: #fff;
-    color: #111827;
+    color: var(--ink);
     font: inherit;
 }
 
@@ -149,34 +149,34 @@
 
 .intern-result-count {
     margin: 0 0 9px auto;
-    color: #64748b;
-    font-size: 14px;
+    color: var(--muted);
+    font-size: var(--small);
 }
 
 .intern-table-wrap {
     overflow-x: auto;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--divider);
     border-radius: 8px;
 }
 
 .intern-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 14px;
+    font-size: var(--small);
 }
 
 .intern-table th,
 .intern-table td {
     padding: 11px 12px;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--divider);
     text-align: left;
     vertical-align: middle;
 }
 
 .intern-table thead th {
-    background: #f8fafc;
-    color: #475569;
-    font-size: 12px;
+    background: var(--subtle);
+    color: var(--muted);
+    font-size: 0.8125rem;
     text-transform: uppercase;
     letter-spacing: 0.03em;
 }
@@ -187,7 +187,7 @@
 }
 
 .intern-table tbody tr:hover {
-    background: #f8fafc;
+    background: var(--subtle);
 }
 
 .intern-table tbody th {
@@ -202,15 +202,15 @@
 
 .intern-table tbody th span {
     margin-top: 3px;
-    color: #64748b;
-    font-size: 12px;
+    color: var(--muted);
+    font-size: 0.8125rem;
 }
 
 .intern-empty-state {
     padding: 20px;
-    border: 1px dashed #cbd5e1;
+    border: 1px dashed var(--border);
     border-radius: 8px;
-    color: #64748b;
+    color: var(--muted);
     text-align: center;
 }
 
@@ -220,8 +220,8 @@
     justify-content: space-between;
     gap: 12px;
     margin-top: 12px;
-    color: #64748b;
-    font-size: 13px;
+    color: var(--muted);
+    font-size: var(--small);
 }
 
 .intern-pagination,
@@ -233,10 +233,10 @@
 
 .intern-pagination button {
     padding: 7px 10px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--border);
     border-radius: 6px;
     background: #fff;
-    color: #334155;
+    color: var(--ink);
     cursor: pointer;
 }
 
@@ -257,15 +257,15 @@
 }
 
 .activate-button {
-    background-color: #15803d;
+    background-color: var(--success);
 }
 
 .activate-button:hover {
-    background-color: #166534;
+    background-color: var(--success);
 }
 
 .deactivate-button {
-    background-color: #b91c1c;
+    background-color: var(--danger);
 }
 
 .deactivate-button:hover {
@@ -278,12 +278,12 @@
 }
 
 .intern-active {
-    color: #15803d;
+    color: var(--success);
     font-weight: 600;
 }
 
 .intern-inactive {
-    color: #b91c1c;
+    color: var(--danger);
     font-weight: 600;
 }
 
@@ -358,7 +358,7 @@
     .intern-table tbody tr {
         margin-bottom: 12px;
         padding: 8px;
-        border: 1px solid #cbd5e1;
+        border: 1px solid var(--border);
         border-radius: 8px;
     }
 
@@ -369,7 +369,7 @@
     .intern-mobile-label {
         display: block;
         margin-bottom: 5px;
-        color: #475569;
+        color: var(--muted);
         font-weight: 600;
     }
 

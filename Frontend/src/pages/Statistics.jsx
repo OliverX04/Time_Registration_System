@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react"
+import DateInput from "../components/DateInput.jsx"
+import { formatDate } from "../services/dateFormat.js"
 import AppLayout from "../components/AppLayout.jsx"
 import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import { getCurrentUser } from "../services/authService.js"
@@ -22,10 +24,6 @@ function duration(ms, signed = false) {
     const sign = ms < 0 ? "−" : signed && ms > 0 ? "+" : ""
     const absolute = Math.abs(ms)
     return sign + (absolute > 0 && absolute < 60000 ? "<1m" : formatTaskDuration(absolute))
-}
-
-function formatDate(date) {
-    return date.split("-").reverse().join("/")
 }
 
 function weekLabel(monday) {
@@ -69,19 +67,24 @@ export default function Statistics() {
     const retry = () => setRefresh(value => value + 1)
     useAutoRefresh(retry)
 
-    const invalidRange = Boolean(filters.startDate && filters.endDate && filters.startDate > filters.endDate)
-    const current = result?.filters === filters ? result : null
+    const [dateReset, setDateReset] = useState(0)
+    const [startValid, setStartValid] = useState(true)
+    const [endValid, setEndValid] = useState(true)
+    const datesValid = startValid && endValid
+    const invalidRange = datesValid && Boolean(filters.startDate && filters.endDate && filters.startDate > filters.endDate)
+    const canLoad = datesValid && !invalidRange
+    const current = canLoad && result?.filters === filters ? result : null
     const stats = current?.data
     const emails = new Map(interns.map(intern => [intern.id, intern.email]))
 
     useEffect(() => {
-        if (invalidRange) return
-        let cancelled = false
+        if (!canLoad) return
+        const controller = new AbortController()
         const timer = setTimeout(() => {
-            getStatistics(filters, isSupervisor).then(data => {
-                if (!cancelled) setResult({ filters, data })
+            getStatistics(filters, isSupervisor, controller.signal).then(data => {
+                if (!controller.signal.aborted) setResult({ filters, data })
             }).catch(error => {
-                if (cancelled) return
+                if (controller.signal.aborted) return
                 setResult(previous => ({
                     filters, error: error.message,
                     data: previous?.filters === filters ? previous.data : null
@@ -89,10 +92,10 @@ export default function Statistics() {
             })
         }, 180)
         return () => {
-            cancelled = true
+            controller.abort()
             clearTimeout(timer)
         }
-    }, [filters, invalidRange, isSupervisor, refresh])
+    }, [filters, canLoad, isSupervisor, refresh])
 
     useEffect(() => {
         if (!isSupervisor) return
@@ -112,6 +115,14 @@ export default function Statistics() {
         setFilters(previous => ({ ...previous, ...values }))
     }
 
+    function selectDates(values) {
+        // Discard any partly typed text even when the selected dates have not changed.
+        setDateReset(version => version + 1)
+        setStartValid(true)
+        setEndValid(true)
+        change(values)
+    }
+
     function drillDown(values, nextGroup) {
         change(values)
         setGroup(nextGroup)
@@ -123,27 +134,29 @@ export default function Statistics() {
             <div className="statistics-page">
                 <header className="statistics-heading">
                     <h1 id="statistics-heading" tabIndex={-1}>Statistics</h1>
-                    <button type="button" onClick={() => setFilters({ ...emptyFilters })}>Clear filters</button>
+                    <button type="button" onClick={() => selectDates(emptyFilters)}>Clear filters</button>
                 </header>
                 <section aria-label="Filter statistics" className="statistics-filters">
                     <div className="statistics-presets" role="group" aria-label="Date range">
                         {Object.entries(datePresets()).map(([label, range]) => (
-                            <button key={label} type="button" onClick={() => change(range)}
-                                aria-pressed={filters.startDate === range.startDate && filters.endDate === range.endDate}>
+                            <button key={label} type="button" onClick={() => selectDates(range)}
+                                aria-pressed={datesValid && filters.startDate === range.startDate && filters.endDate === range.endDate}>
                                 {label}
                             </button>
                         ))}
                     </div>
                     <div className="statistics-fields">
-                        <label>From
-                            <input id="statistics-start-date" type="date" value={filters.startDate}
-                                onChange={event => change({ startDate: event.target.value })} />
-                        </label>
-                        <label>To
-                            <input id="statistics-end-date" type="date" value={filters.endDate}
+                        <div className="statistics-date">
+                            <label htmlFor="statistics-start-date">From</label>
+                            <DateInput key={dateReset} id="statistics-start-date" value={filters.startDate} showErrorOnBlur
+                                onValidityChange={setStartValid} onChange={startDate => change({ startDate })} />
+                        </div>
+                        <div className="statistics-date">
+                            <label htmlFor="statistics-end-date">To</label>
+                            <DateInput key={dateReset} id="statistics-end-date" value={filters.endDate} showErrorOnBlur
                                 aria-invalid={invalidRange} aria-describedby={invalidRange ? "range-error" : undefined}
-                                onChange={event => change({ endDate: event.target.value })} />
-                        </label>
+                                onValidityChange={setEndValid} onChange={endDate => change({ endDate })} />
+                        </div>
                         {isSupervisor && <>
                             <label>Intern
                                 <select id="statistics-intern" value={filters.internId}
@@ -173,7 +186,7 @@ export default function Statistics() {
                     </p>}
                 </section>
 
-                {!invalidRange && !current && <p role="status">Loading statistics…</p>}
+                {canLoad && !current && <p role="status">Loading statistics…</p>}
                 {current?.error && <p className="statistics-error" role="alert">
                     {stats && "Showing the last available figures. "}{current.error} <button onClick={retry}>Try again</button>
                 </p>}
@@ -249,7 +262,7 @@ function Breakdown({ stats, group, emails, onSelect }) {
         if (stats.filters.endDate && stats.filters.endDate < range.endDate) range.endDate = stats.filters.endDate
         const label = group === "byWeek"
             ? weekLabel(row.weekStarting) + " · " + formatDate(range.startDate) + " – " + formatDate(range.endDate)
-            : formatDate(row.month ?? row.date)
+            : row.month ? row.month.split("-").reverse().join("/") : formatDate(row.date)
         return { label, select: () => onSelect(range, group === "byMonth" ? "byWeek" : "byDay") }
     }
 

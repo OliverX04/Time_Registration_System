@@ -1,6 +1,9 @@
 import useUnsavedChanges from "../hooks/useUnsavedChanges.js"
 import { useEffect, useState } from "react"
 import AppLayout from "../components/AppLayout.jsx"
+import DateInput from "../components/DateInput.jsx"
+import TimePicker from "../components/TimePicker.jsx"
+import { formatDate, formatDateTime } from "../services/dateFormat.js"
 import { loadReportSettings, previewReport, saveReportSettings, sendTestEmail } from "../services/attendanceReportService.js"
 import "../styles/attendanceReports.css"
 
@@ -12,6 +15,8 @@ export default function AttendanceReports() {
     const settings = draft ?? saved?.settings
     const changed = Boolean(draft && JSON.stringify(draft) !== JSON.stringify(saved?.settings))
     useUnsavedChanges(changed)
+    const [previewValid, setPreviewValid] = useState(true)
+    const [skipKeys, setSkipKeys] = useState([])
     const [selectedDate, setSelectedDate] = useState(null)
     const date = selectedDate ?? saved?.today
     const [saving, setSaving] = useState(false)
@@ -63,12 +68,27 @@ export default function AttendanceReports() {
         change({ skips: settings.skips.map((skip, i) => i === index ? { ...skip, ...fields } : skip) })
     }
 
+    function removeSkip(index) {
+        // Keep partially typed dates attached to the correct break when another is removed.
+        setSkipKeys(settings.skips.map((_, i) => skipKeys[i] ?? i).filter((_, i) => i !== index))
+        change({ skips: settings.skips.filter((_, i) => i !== index) })
+    }
+
+    function addSkip() {
+        setSkipKeys([...settings.skips.map((_, i) => skipKeys[i] ?? i), Date.now()])
+        change({ skips: [...settings.skips, { from: "", to: "", reason: "" }] })
+    }
+
     async function save(event) {
         event.preventDefault()
         setError("")
         setNotice("")
         if (!settings.weekdays.length) {
             setError("Select at least one reporting day.")
+            return
+        }
+        if (settings.skips.some(skip => skip.to && skip.to < skip.from)) {
+            setError("A break cannot end before it starts.")
             return
         }
         setSaving(true)
@@ -79,6 +99,7 @@ export default function AttendanceReports() {
             })
             setSaved(data)
             setDraft(null)
+            setSkipKeys([])
             setNotice("Report schedule saved.")
         } catch (err) {
             setError(err.message)
@@ -116,10 +137,11 @@ export default function AttendanceReports() {
                                         onChange={event => change({ enabled: event.target.checked })} />
                                     Enable reports for all Supervisors
                                 </label>
-                                <label className="form-group">Check-in cut-off (Danish local time)
-                                    <input type="time" required value={settings.cutoff}
-                                        onChange={event => change({ cutoff: event.target.value })} />
-                                </label>
+                                <div className="form-group">
+                                    <span>Check-in cut-off (Danish local time)</span>
+                                    <TimePicker label="Check-in cut-off (Danish local time)" required value={settings.cutoff}
+                                        onChange={cutoff => change({ cutoff })} />
+                                </div>
                                 <p>Each Supervisor gets at most one scheduled report per day.
                                     Changing the cut-off will not resend a report already sent today.</p>
                                 <fieldset>
@@ -139,30 +161,26 @@ export default function AttendanceReports() {
                                     <p>Skip a holiday or a break for everyone. Leave the end date empty for one day.
                                         Reports resume on the next reporting day.</p>
                                     {settings.skips.map((skip, i) => (
-                                        <fieldset className="report-skip" key={i}>
+                                        <fieldset className="report-skip" key={skipKeys[i] ?? i}>
                                             <legend>Break {i + 1}</legend>
                                             <div className="report-dates">
-                                                <label className="form-group">From
-                                                    <input type="date" required value={skip.from}
-                                                        onChange={event => changeSkip(i, { from: event.target.value })} />
-                                                </label>
-                                                <label className="form-group">Through (optional)
-                                                    <input type="date" min={skip.from} value={skip.to}
-                                                        onChange={event => changeSkip(i, { to: event.target.value })} />
-                                                </label>
+                                                <BreakDate id={`report-skip-from-${i}`} label="From" required value={skip.from}
+                                                    onChange={from => changeSkip(i, { from })} />
+                                                <BreakDate id={`report-skip-to-${i}`} label="Through (optional)" value={skip.to}
+                                                    onChange={to => changeSkip(i, { to })} />
                                             </div>
                                             <label className="form-group">Reason (optional)
                                                 <input value={skip.reason} placeholder="Winter break"
                                                     onChange={event => changeSkip(i, { reason: event.target.value })} />
                                             </label>
                                             <button type="button" className="home-retry" aria-label={`Remove break ${i + 1}`}
-                                                onClick={() => change({ skips: settings.skips.filter((_, index) => index !== i) })}>
+                                                onClick={() => removeSkip(i)}>
                                                 Remove
                                             </button>
                                         </fieldset>
                                     ))}
                                     <button className="home-retry" type="button"
-                                        onClick={() => change({ skips: [...settings.skips, { from: "", to: "", reason: "" }] })}>
+                                        onClick={addSkip}>
                                         Add skipped dates
                                     </button>
                                 </details>
@@ -178,15 +196,28 @@ export default function AttendanceReports() {
                             <h2>Report preview</h2>
                             {!saved.settings.enabled && <p>The schedule is off. You can still preview a report.</p>}
                             {changed && <p><strong>Save your changes to update the preview.</strong></p>}
-                            <label className="form-group">Report date
-                                <input type="date" value={date} onChange={event => setSelectedDate(event.target.value)} />
-                            </label>
-                            {date && <ReportPreview date={date} saved={saved} />}
+                            <div className="form-group">
+                                <label htmlFor="report-preview-date">Report date</label>
+                                <DateInput id="report-preview-date" value={date ?? ""} showErrorOnBlur
+                                    onValidityChange={setPreviewValid} onChange={setSelectedDate} />
+                            </div>
+                            {previewValid && date && <ReportPreview date={date} saved={saved} />}
                         </div>
                     </div>
                 )}
             </section>
         </AppLayout>
+    )
+}
+
+function BreakDate({ id, label, ...props }) {
+    const [valid, setValid] = useState(true)
+    useUnsavedChanges(!valid)
+    return (
+        <div className="form-group">
+            <label htmlFor={id}>{label}</label>
+            <DateInput id={id} showErrorOnBlur onValidityChange={setValid} {...props} />
+        </div>
     )
 }
 
@@ -227,7 +258,7 @@ function DeliveryStatus({ delivery, testRecipient }) {
             <h2>Last scheduled report</h2>
             {!run ? <p>No scheduled email attempts yet.</p> : (
                 <div role="status">
-                    <p>{new Date(run.attemptedAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}</p>
+                    <p>{formatDateTime(run.attemptedAt)}</p>
                     <p>{run.sent} accepted by the mail server · {run.failed} failed · {run.pending} unconfirmed</p>
                 </div>
             )}
@@ -270,6 +301,7 @@ function ReportPreview({ date, saved }) {
     const report = result.data
     return (
         <section className="report-preview" aria-label="Report preview">
+            <strong>{formatDate(date)}</strong>
             {result.error ? <p role="alert">{result.error}</p> : (
                 <div role="status">
                     {report.skipReason ? <p>Skipped. {report.skipReason}</p>

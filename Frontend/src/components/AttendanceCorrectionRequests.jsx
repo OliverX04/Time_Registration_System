@@ -1,3 +1,4 @@
+import { formatDateTime } from "../services/dateFormat.js"
 import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import useUnsavedChanges from "../hooks/useUnsavedChanges.js"
@@ -6,7 +7,7 @@ import { supervisorCountsChanged } from "../services/internshipService.js"
 import { getAttendanceCorrectionRequests, reviewAttendanceCorrection } from "../services/attendanceService.js"
 
 export function CorrectionDetails({ request }) {
-    const timestamp = (value) => value ? new Date(value).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "Open"
+    const timestamp = (value) => value ? formatDateTime(value, false) : "Open"
     return (
         <>
             <p>{request.sessionId

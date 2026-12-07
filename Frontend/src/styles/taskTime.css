@@ -291,14 +291,24 @@
 
 .task-time-inline {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: end;
+    grid-template-columns: minmax(176px, 1.2fr) repeat(2, minmax(132px, 1fr));
+    align-items: start;
     gap: 14px;
 }
 
 .task-time-inline .form-group {
     min-width: 0;
     margin: 0;
+}
+
+.task-time-inline .form-group label {
+    margin: 0;
+    font: inherit;
+    color: inherit;
+}
+
+.task-time-inline :is(.time-picker select, .date-input-button, .date-input input[type="text"]) {
+    min-height: 44px;
 }
 
 .task-time-inline input,
@@ -356,10 +366,28 @@
     margin-top: 20px;
 }
 
+@container (max-width: 620px) {
+    .task-time-inline {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .task-time-inline > .form-group:first-child,
+    .task-other-day + .form-group {
+        grid-column: 1 / -1;
+    }
+}
+
+@container (max-width: 380px) {
+    .task-time-inline {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
 @container (max-width: 520px) {
     .task-toolbar,
-    .task-workspace-row,
-    .task-time-inline {
+    .task-workspace-row {
         display: flex;
         flex-direction: column;
         align-items: stretch;

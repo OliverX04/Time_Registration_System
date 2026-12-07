@@ -1,3 +1,4 @@
+import { formatDateTime } from "../services/dateFormat.js"
 import ShareLink from "../components/ShareLink.jsx"
 import AppLayout from "../components/AppLayout.jsx"
 import { useEffect, useState } from "react"
@@ -89,9 +90,7 @@ function RegisterSupervisor() {
                     <p><strong>{invitation.email}</strong></p>
                     <p role="status">{messages[invitation.delivery]}</p>
                     <LocalLinkNotice origin={invitation.origin} />
-                    <p>The link works once and expires {new Date(invitation.expiresAt).toLocaleString("en-GB", {
-                        dateStyle: "short", timeStyle: "short"
-                    })}.</p>
+                    <p>The link works once and expires {formatDateTime(invitation.expiresAt, false)}.</p>
                     {delivered ? (
                         <details className="invitation-fallback">
                             <summary>{invitation.delivery === "mailpit" ? "Copy the test link" : "Didn’t receive the email?"}</summary>

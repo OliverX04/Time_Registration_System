@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { checkIn, checkOut, getAttendanceStatus } from "../services/attendanceService.js"
+import { formatDate } from "../services/dateFormat.js"
 import "../styles/attendance.css"
 
 function AttendancePanel({ onChange }) {
@@ -122,8 +123,8 @@ function AttendancePanel({ onChange }) {
 
 function formatTime(timestamp) {
     const date = new Date(timestamp)
-    const time = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
-    return date.toDateString() === new Date().toDateString() ? time : `${date.toLocaleDateString("en-GB")}, ${time}`
+    const time = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    return date.toDateString() === new Date().toDateString() ? time : `${formatDate(date)}, ${time}`
 }
 
 export default AttendancePanel

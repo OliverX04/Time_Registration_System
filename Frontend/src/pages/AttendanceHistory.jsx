@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
 import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import AppLayout from "../components/AppLayout.jsx"
+import { formatDate } from "../services/dateFormat.js"
 import { getAttendanceHistory } from "../services/attendanceService.js"
 import { getCurrentUser } from "../services/authService.js"
 import { unseenAttendanceDecisions } from "../services/attendanceDecisions.js"
@@ -158,12 +159,8 @@ function groupSessionsByDate(sessions) {
     }))
 }
 
-function formatDate(timestamp) {
-    return new Date(timestamp).toLocaleDateString("en-GB")
-}
-
 function formatTime(timestamp) {
-    return new Date(timestamp).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
+    return new Date(timestamp).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
 }
 
 function formatDuration(session) {

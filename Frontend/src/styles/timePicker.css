@@ -1,0 +1,24 @@
+.time-picker {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 4px;
+}
+
+.form-group .time-picker select {
+    min-width: 0;
+    padding-inline: 6px;
+}
+
+.form-group .time-picker select[aria-invalid="true"] {
+    border-color: var(--danger);
+}
+
+.date-time-picker {
+    display: grid;
+    gap: 6px;
+}
+
+.date-time-picker input {
+    min-width: 0;
+}

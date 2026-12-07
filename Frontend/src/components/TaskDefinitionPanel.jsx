@@ -6,6 +6,9 @@ import { parseLocalTime, toCorrectionInput } from "../services/correctionTimes.j
 import { formatTaskDuration } from "../services/taskDuration.js"
 import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import { getCurrentUser, getToken } from "../services/authService.js"
+import DateInput from "./DateInput.jsx"
+import TimePicker from "./TimePicker.jsx"
+import { formatDate } from "../services/dateFormat.js"
 import { getInterns } from "../services/internshipService.js"
 import {
     createProjectTask,
@@ -688,7 +691,7 @@ function TaskHistoryPanel({ history, isLoading, error, isSupervisor, internId, o
                     {dayGroups.map((group) => (
                         <section className="task-history-day" key={group.dateKey}>
                             <div className="task-history-day-heading">
-                                <h3>{formatTaskDate(group.entries[0].startedAt)}</h3>
+                                <h3>{formatDate(group.entries[0].startedAt)}</h3>
                                 <p>Daily total: <strong>{formatTaskDuration(group.durationMs)}</strong></p>
                             </div>
                             <div className="task-history-entry-list">
@@ -739,17 +742,8 @@ function groupTaskEntriesByDate(entries) {
     return Array.from(groups.values())
 }
 
-function formatTaskDate(timestamp) {
-    return new Date(timestamp).toLocaleDateString("en-GB", {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        year: "numeric"
-    })
-}
-
 function formatTaskTime(timestamp) {
-    return new Date(timestamp).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
+    return new Date(timestamp).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
 }
 
 function SupervisorTaskManager({ task, interns, assignments, busyAction, onToggleAssignment }) {
@@ -856,8 +850,23 @@ function NoteStatus({ note, retry }) {
     return <span role="status">{note.status === "saved" ? "Saved" : "Saving..."}</span>
 }
 
-function clockTime(value = "") {
-    return value.replace(/^(\d{1,2})(\d{2})$/, "$1:$2").replace(/^(\d):/, "0$1:")
+function TaskDate({ id, label, value, min, disabled, onChange }) {
+    // Keep incomplete text in DateInput, but never reuse an earlier date after switching tasks.
+    const [editingDate, setEditingDate] = useState(null)
+    return (
+        <div className="form-group">
+            <label htmlFor={id}>{label}</label>
+            <DateInput id={id} value={editingDate ?? value} min={min} required disabled={disabled}
+                showErrorOnBlur onChange={onChange}
+                onValidityChange={valid => {
+                    if (valid) setEditingDate(null)
+                    else {
+                        setEditingDate(editingDate ?? value)
+                        onChange("")
+                    }
+                }} />
+        </div>
+    )
 }
 
 function InternTaskManager({
@@ -866,15 +875,10 @@ function InternTaskManager({
     const today = toCorrectionInput(new Date()).slice(0, 10)
     const date = draft.date ?? today
     const endDate = draft.overnight ? draft.endDate : date
-    const start = parseLocalTime(date, clockTime(draft.start))
-    const end = parseLocalTime(endDate, clockTime(draft.end))
+    const start = parseLocalTime(date, draft.start)
+    const end = parseLocalTime(endDate, draft.end)
     const valid = start && end && end > start
     const busy = Boolean(busyAction)
-    function formatInput(field, value) {
-        const formatted = clockTime(value)
-        if (formatted !== value) onDraftChange({ [field]: formatted })
-    }
-
     const notePending = note && note.status !== "saved"
     // Keep trailing spaces while typing, even though the server trims the saved note.
     const noteText = notePending || note?.stored === assignment.internNote ? note?.text : assignment.internNote
@@ -882,34 +886,26 @@ function InternTaskManager({
     return (
         <div className="task-intern-manager">
             <form className="task-time-inline" onSubmit={event => onRegisterTime(event, assignment, start, end)}>
-                <label className="form-group">
-                    Date
-                    <input type="date" value={date} required disabled={busy}
-                        onChange={event => onDraftChange({ date: event.target.value })} />
-                </label>
-                <label className="form-group">
-                    Start (24h)
-                    <input autoFocus type="text" value={draft.start ?? ""} placeholder="09:00" maxLength={5} inputMode="numeric"
-                        onBlur={event => formatInput("start", event.target.value)}
-                        required disabled={busy} onChange={event => onDraftChange({ date, start: event.target.value })} />
-                </label>
-                <label className="form-group">
-                    End (24h)
-                    <input type="text" value={draft.end ?? ""} placeholder="11:30" maxLength={5} inputMode="numeric"
-                        onBlur={event => formatInput("end", event.target.value)}
-                        required disabled={busy} onChange={event => onDraftChange({ date, end: event.target.value })} />
-                </label>
+                <TaskDate id={`date-${task.id}`} label="Date" value={date} disabled={busy}
+                    onChange={date => onDraftChange({ date })} />
+                <div className="form-group">
+                    <span>Start (24h)</span>
+                    <TimePicker label="Start" value={draft.start ?? ""} required disabled={busy} autoFocus
+                        onChange={start => onDraftChange({ date, start })} />
+                </div>
+                <div className="form-group">
+                    <span>End (24h)</span>
+                    <TimePicker label="End" value={draft.end ?? ""} required disabled={busy}
+                        onChange={end => onDraftChange({ date, end })} />
+                </div>
                 <label className="task-other-day">
                     <input type="checkbox" checked={Boolean(draft.overnight)} disabled={busy}
                         onChange={event => onDraftChange({ overnight: event.target.checked, endDate: draft.endDate || date })} />
                     Ends on another day
                 </label>
                 {draft.overnight && (
-                    <label className="form-group">
-                        End date
-                        <input type="date" value={endDate} min={date} required disabled={busy}
-                            onChange={event => onDraftChange({ endDate: event.target.value })} />
-                    </label>
+                    <TaskDate id={`end-date-${task.id}`} label="End date" value={endDate} min={date} disabled={busy}
+                        onChange={endDate => onDraftChange({ endDate })} />
                 )}
                 <div className="task-save-row">
                     <button className="project-action project-action-primary" type="submit" disabled={busy || !valid}>
@@ -917,7 +913,7 @@ function InternTaskManager({
                     </button>
                     <output>{valid ? formatTaskDuration(Date.parse(end) - Date.parse(start))
                         : start && end ? "End must be after start."
-                        : draft.start && draft.end ? "Enter valid dates and times, for example 09:30." : ""}</output>
+                        : draft.start && draft.end ? "Check the date and complete both times." : ""}</output>
                     {draft.saved && <span role="status">{draft.saved}</span>}
                     {draft.error && <span className="error-message" role="alert">{draft.error}</span>}
                 </div>

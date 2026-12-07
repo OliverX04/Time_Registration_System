@@ -4,6 +4,7 @@ import { Link } from "react-router-dom"
 import { unseenAttendanceDecisions } from "../services/attendanceDecisions.js"
 import { getCurrentUser } from "../services/authService.js"
 import AppLayout from "../components/AppLayout.jsx"
+import { formatDateTime } from "../services/dateFormat.js"
 import { CorrectionDetails } from "../components/AttendanceCorrectionRequests.jsx"
 import { getAttendanceCorrectionRequests, getAttendanceHistory } from "../services/attendanceService.js"
 import "../styles/attendance.css"
@@ -45,7 +46,7 @@ export default function AttendanceCorrectionHistory({ supervisor = false }) {
                 {requests?.map((request) => <article className="attendance-correction-form" key={request.id}>
                     {supervisor && <h2>{request.firstName} {request.lastName} ({request.email})</h2>}
                     <strong>{request.status === "APPROVED" ? "Approved" : "Rejected"}</strong>
-                    {request.reviewedAt && <p>Reviewed {new Date(request.reviewedAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}</p>}
+                    {request.reviewedAt && <p>Reviewed {formatDateTime(request.reviewedAt, false)}</p>}
                     <CorrectionDetails request={request} />
                 </article>)}
             </div>

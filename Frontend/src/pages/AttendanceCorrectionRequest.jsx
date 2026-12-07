@@ -2,6 +2,7 @@ import useUnsavedChanges from "../hooks/useUnsavedChanges.js"
 import { useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import AppLayout from "../components/AppLayout.jsx"
+import { formatDate } from "../services/dateFormat.js"
 import AttendanceRequestForm from "../components/AttendanceRequestForm.jsx"
 import { getAttendanceHistory } from "../services/attendanceService.js"
 import "../styles/attendance.css"
@@ -42,7 +43,7 @@ export default function AttendanceCorrectionRequest() {
         .map((request) => request.sessionId))
     const sessionsByDay = new Map()
     for (const session of history?.sessions ?? []) {
-        const day = new Date(session.checkedInAt).toLocaleDateString("en-GB")
+        const day = formatDate(session.checkedInAt)
         if (!sessionsByDay.has(day)) sessionsByDay.set(day, [])
         sessionsByDay.get(day).push(session)
     }
@@ -99,5 +100,5 @@ export default function AttendanceCorrectionRequest() {
 }
 
 function formatTime(timestamp) {
-    return new Date(timestamp).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
+    return new Date(timestamp).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
 }

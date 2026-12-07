@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import { Link } from "react-router-dom"
 import { unseenAttendanceDecisions } from "../services/attendanceDecisions.js"
 import { getCurrentUser } from "../services/authService.js"
@@ -12,6 +13,8 @@ export default function AttendanceCorrectionHistory({ supervisor = false }) {
     const [requests, setRequests] = useState(null)
     const [error, setError] = useState("")
 
+    const [revision, setRevision] = useState(0)
+    useAutoRefresh(() => setRevision(value => value + 1))
     const userId = getCurrentUser()?.id
 
     useEffect(() => {
@@ -20,16 +23,17 @@ export default function AttendanceCorrectionHistory({ supervisor = false }) {
         load.then(
             ({ requests }) => {
                 if (!active) return
+                setError("")
                 setRequests(requests.filter((request) => request.status !== "PENDING"))
                 if (!supervisor) unseenAttendanceDecisions(requests, userId, true)
             },
             (err) => { if (active) setError(err.message) }
         )
         return () => { active = false }
-    }, [supervisor, userId])
+    }, [supervisor, userId, revision])
 
     return (
-        <AppLayout>
+        <AppLayout readsDecisions={!supervisor}>
             <div className="auth-card dashboard-card attendance-history-card">
                 <Link className="attendance-history-link" to={supervisor ? "/supervisor-dashboard/attendance" : "/intern-dashboard/attendance-history"}>
                     ← Back to {supervisor ? "Attendance" : "Attendance history"}

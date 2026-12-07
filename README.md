@@ -82,7 +82,11 @@ Public registration has four fields: first name, last name, email and password. 
 
 Validation runs in the browser for quick feedback and on the server for enforcement. New passwords can be short but must contain a non-space character and fit within 72 UTF-8 bytes. Both registration forms ask for confirmation. Passwords are not trimmed. Registration and first-Supervisor setup store salted bcrypt hashes with a cost of 10; login compares the entered password against that hash. Bcrypt considers only the first 72 bytes of a password. Password strength rules and a possible move to Argon2 are separate tasks.
 
-Public registration creates an Intern account that can sign in once a Supervisor activates the internship. To add another Supervisor, open **Invite Supervisor**, check the recipient and address, then send the invitation. Mailpit captures test invitations locally. If the invitation does not arrive, expand the help below the confirmation to copy the same private link. When email is disabled or fails, the link appears immediately. Creating another invitation for the same email replaces the previous one. The link works once and expires after 24 hours. The recipient chooses their own password.
+After registration the Intern sees a message explaining that a Supervisor must activate their internship. The red count beside **Interns** opens the waiting list. Activating an internship enables login and sends one email when mail is configured. If delivery fails, the account stays active and the Supervisor sees a reminder to contact the Intern. Ending an internship closes access and cancels existing sessions and password reset links.
+
+The **Attendance** badge counts corrections awaiting review. Interns see new decisions beside **Attendance history**. Read status is stored in the current browser. On small screens the closed menu shows the combined count. Visible pages refresh these counts every 30 seconds and when returning to the tab.
+
+To add another Supervisor, open **Invite Supervisor**, check the recipient and address, then send the invitation. Mailpit captures test invitations locally. If the invitation does not arrive, expand the help below the confirmation to copy the same private link. When email is disabled or fails, the link appears immediately. A valid invitation reserves the address against Intern registration. Creating another invitation for the same email replaces the previous one. The link works once and expires after 24 hours. The recipient chooses their own password.
 
 ## Project management
 

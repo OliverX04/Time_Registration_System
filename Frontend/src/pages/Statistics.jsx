@@ -23,7 +23,7 @@ function Statistics() {
     const [filters, setFilters] = useState(emptyFilters)
     const [interns, setInterns] = useState([])
     const [projects, setProjects] = useState([])
-    const [statistics, setStatistics] = useState(null)
+    const [result, setResult] = useState(null)
     const [isLoading, setIsLoading] = useState(true)
     const [error, setError] = useState("")
     const [filterError, setFilterError] = useState("")
@@ -32,7 +32,10 @@ function Statistics() {
     const [request, setRequest] = useState({ filters: emptyFilters, background: false })
     const appliedFilters = request.filters
     useAutoRefresh(() => setRequest((current) => ({ ...current, background: true })), !isLoading)
-    const invalidDateRange = dateRangeIsReversed(filters)
+    const [startValid, setStartValid] = useState(true)
+    const [endValid, setEndValid] = useState(true)
+    const invalidDateRange = startValid && endValid && dateRangeIsReversed(filters)
+    const statistics = startValid && endValid && !invalidDateRange ? result : null
     const hasAppliedDateRange = Boolean(statistics?.filters.startDate || statistics?.filters.endDate)
 
     function loadStatistics(selectedFilters) {
@@ -48,12 +51,12 @@ function Statistics() {
         const controller = new AbortController()
         getStatistics(request.filters, isSupervisor, controller.signal).then((result) => {
             if (controller.signal.aborted) return
-            setStatistics(result)
+            setResult(result)
             setError("")
         }).catch((loadError) => {
             if (controller.signal.aborted) return
             setError(request.background ? `Could not refresh statistics. ${loadError.message}` : loadError.message)
-            if (!request.background) setStatistics(null)
+            if (!request.background) setResult(null)
         }).finally(() => {
             if (!controller.signal.aborted && !request.background) setIsLoading(false)
         })
@@ -90,6 +93,8 @@ function Statistics() {
     }
 
     function clearFilters() {
+        setStartValid(true)
+        setEndValid(true)
         setDateReset((current) => current + 1)
         loadStatistics(emptyFilters)
     }
@@ -108,6 +113,7 @@ function Statistics() {
                     <div className="statistics-filter-field">
                         <label htmlFor="statistics-start-date">From</label>
                         <DateInput key={dateReset} id="statistics-start-date" value={filters.startDate} showErrorOnBlur
+                            onValidityChange={setStartValid}
                             aria-invalid={invalidDateRange || undefined}
                             aria-describedby={invalidDateRange ? "statistics-date-range-error" : undefined}
                             onChange={(value) => updateFilter("startDate", value)} />
@@ -115,6 +121,7 @@ function Statistics() {
                     <div className="statistics-filter-field">
                         <label htmlFor="statistics-end-date">To</label>
                         <DateInput key={dateReset} id="statistics-end-date" value={filters.endDate} showErrorOnBlur
+                            onValidityChange={setEndValid}
                             aria-invalid={invalidDateRange || undefined}
                             aria-describedby={invalidDateRange ? "statistics-date-range-error" : undefined}
                             onChange={(value) => updateFilter("endDate", value)} />

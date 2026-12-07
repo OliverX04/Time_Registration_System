@@ -13,6 +13,7 @@ export default function AttendanceReports() {
     const [draft, setDraft] = useState(null)
     const settings = draft ?? saved?.settings
     const [selectedDate, setSelectedDate] = useState(null)
+    const [previewDateValid, setPreviewDateValid] = useState(true)
     const date = selectedDate ?? saved?.today
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState("")
@@ -168,9 +169,10 @@ export default function AttendanceReports() {
                             {draft && <p><strong>Save your changes to update the preview.</strong></p>}
                             <div className="form-group">
                                 <label htmlFor="report-preview-date">Report date</label>
-                                <DateInput id="report-preview-date" value={date ?? ""} onChange={setSelectedDate} />
+                                <DateInput id="report-preview-date" value={date ?? ""} showErrorOnBlur
+                                    onValidityChange={setPreviewDateValid} onChange={setSelectedDate} />
                             </div>
-                            {date && <ReportPreview date={date} saved={saved} />}
+                            {previewDateValid && date && <ReportPreview date={date} saved={saved} />}
                             <h2>Enabled Supervisors</h2>
                             <ul>{saved.recipients.map(email => <li key={email}>{email}</li>)}</ul>
                             <DeliveryStatus delivery={saved.delivery} />

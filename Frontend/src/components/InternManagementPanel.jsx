@@ -4,6 +4,8 @@ import "../styles/internManagement.css"
 import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import useAutoRefresh from "../hooks/useAutoRefresh.js"
+import DateInput from "./DateInput.jsx"
+import { formatDate } from "../services/dateFormat.js"
 import {
     getInterns,
     activateIntern,
@@ -307,7 +309,7 @@ function InternManagementPanel() {
                                                     {statusLabel(getInternStatus(intern), intern.lastOutcome)}
                                                 </span>
                                                 {!intern.internshipId && intern.lastEndedAt && (
-                                                    <div>{formatDate(intern.lastEndedAt)}</div>
+                                                    <div>Ended {formatDate(intern.lastEndedAt, "Europe/Copenhagen")}</div>
                                                 )}
                                             </td>
                                             <td className="intern-actions">
@@ -412,9 +414,9 @@ function ActivationDialog({ intern, startDate, setStartDate, busy, error, onSubm
                 <h3 id="intern-activation-title">Activate {intern.firstName} {intern.lastName}?</h3>
                 <p>Choose the first day of their internship.</p>
                 <label htmlFor="intern-activation-start">Internship start date</label>
-                <input id="intern-activation-start" type="date" value={startDate} max={todayDate()} required disabled={busy}
+                <DateInput id="intern-activation-start" value={startDate} max={todayDate()} required disabled={busy}
                     aria-describedby="intern-activation-hint" aria-invalid={Boolean(error)}
-                    onChange={(event) => setStartDate(event.target.value)} />
+                    onChange={setStartDate} />
                 <small id="intern-activation-hint">Use the actual first day, even if it was earlier this week. Attendance can then be added for the missed days.</small>
                 {error && <p className="intern-error-message" role="alert">{error}</p>}
                 <div className="intern-deactivation-actions">
@@ -452,15 +454,6 @@ function statusLabel(status, lastOutcome) {
     if (status === "active") return "Active"
     if (status === "former") return lastOutcome ? `Former · ${lastOutcome.toLowerCase()}` : "Former"
     return "Awaiting activation"
-}
-
-function formatDate(value) {
-    return `Ended ${new Intl.DateTimeFormat("en", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        timeZone: "Europe/Copenhagen"
-    }).format(new Date(value))}`
 }
 
 export default InternManagementPanel

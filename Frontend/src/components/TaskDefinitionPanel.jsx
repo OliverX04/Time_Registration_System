@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom"
 import TaskTimeCorrectionForm from "./TaskTimeCorrectionForm.jsx"
 import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import { DateTimePicker } from "./TimePicker.jsx"
+import { formatDate } from "../services/dateFormat.js"
 import { getInterns } from "../services/internshipService.js"
 import {
     createProjectTask,
@@ -632,7 +633,7 @@ function TaskHistoryPanel({ history, isLoading, error, isSupervisor, internId, o
                     {dayGroups.map((group) => (
                         <section className="task-history-day" key={group.dateKey}>
                             <div className="task-history-day-heading">
-                                <h3>{formatTaskDate(group.entries[0].startedAt)}</h3>
+                                <h3>{formatDate(group.entries[0].startedAt)}</h3>
                                 <p>Daily total: <strong>{formatTaskDuration(group.durationMs)}</strong></p>
                             </div>
                             <div className="task-history-entry-list">
@@ -681,15 +682,6 @@ function groupTaskEntriesByDate(entries) {
     })
 
     return Array.from(groups.values())
-}
-
-function formatTaskDate(timestamp) {
-    return new Date(timestamp).toLocaleDateString([], {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        year: "numeric"
-    })
 }
 
 function formatTaskTime(timestamp) {

@@ -1,0 +1,61 @@
+import { useRef, useState } from "react"
+import { formatDate, parseDateInput } from "../services/dateFormat.js"
+import "../styles/dateInput.css"
+
+export default function DateInput({ value, defaultValue = "", onChange, name, min, max, ...inputProps }) {
+    const [internalValue, setInternalValue] = useState(defaultValue)
+    const [draft, setDraft] = useState(null)
+    const textInput = useRef(null)
+    const calendar = useRef(null)
+    const date = value ?? internalValue
+    const text = draft?.source === date ? draft.text : formatDate(date)
+    const error = validateDate(text, min, max)
+    const canOpenCalendar = typeof HTMLInputElement !== "undefined" && typeof HTMLInputElement.prototype.showPicker === "function"
+
+    function updateText(nextText) {
+        if (validateDate(nextText, min, max)) {
+            setDraft({ source: date, text: nextText })
+            return
+        }
+        const nextDate = parseDateInput(nextText) ?? ""
+        setDraft(null)
+        if (value === undefined) setInternalValue(nextDate)
+        onChange?.(nextDate)
+    }
+
+    function openCalendar() {
+        try {
+            calendar.current.showPicker()
+        } catch {
+            textInput.current.focus()
+        }
+    }
+
+    return (
+        <div className="date-input">
+            <input {...inputProps} type="text" autoComplete="off" maxLength={10} placeholder="DD/MM/YYYY"
+                value={text} onChange={(event) => updateText(event.target.value)}
+                ref={(input) => {
+                    textInput.current = input
+                    input?.setCustomValidity(error)
+                }} />
+            {name && <input type="hidden" name={name} value={date} disabled={inputProps.disabled} />}
+            {canOpenCalendar && <>
+                <input className="date-input-calendar" type="date" ref={calendar} aria-hidden="true" tabIndex={-1}
+                    value={error ? "" : date} min={min} max={max} disabled={inputProps.disabled}
+                    onChange={(event) => updateText(formatDate(event.target.value))} />
+                <button className="date-input-button" type="button" aria-label="Open calendar" disabled={inputProps.disabled}
+                    onClick={openCalendar}>▦</button>
+            </>}
+        </div>
+    )
+}
+
+function validateDate(text, min, max) {
+    if (!text) return ""
+    const date = parseDateInput(text)
+    if (!date) return "Enter a valid date in DD/MM/YYYY format."
+    if (min && date < min) return `Enter a date on or after ${formatDate(min)}.`
+    if (max && date > max) return `Enter a date on or before ${formatDate(max)}.`
+    return ""
+}

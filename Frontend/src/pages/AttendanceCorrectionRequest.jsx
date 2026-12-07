@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import AppLayout from "../components/AppLayout.jsx"
+import { formatDate } from "../services/dateFormat.js"
 import AttendanceRequestForm from "../components/AttendanceRequestForm.jsx"
 import { getAttendanceHistory } from "../services/attendanceService.js"
 import "../styles/attendance.css"
@@ -33,7 +34,7 @@ export default function AttendanceCorrectionRequest() {
         .map((request) => request.sessionId))
     const sessionsByDay = new Map()
     for (const session of history?.sessions ?? []) {
-        const day = new Date(session.checkedInAt).toLocaleDateString()
+        const day = formatDate(session.checkedInAt)
         if (!sessionsByDay.has(day)) sessionsByDay.set(day, [])
         sessionsByDay.get(day).push(session)
     }

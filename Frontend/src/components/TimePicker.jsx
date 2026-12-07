@@ -1,3 +1,4 @@
+import DateInput from "./DateInput.jsx"
 import "../styles/timePicker.css"
 
 const hours = timeOptions(24)
@@ -42,9 +43,9 @@ export function DateTimePicker({ id, label, value, onChange, required, disabled,
 
     return (
         <div className="date-time-picker">
-            <input id={id} type="date" value={date} required={needsCompleteValue}
+            <DateInput id={id} value={date} required={needsCompleteValue}
                 disabled={disabled} autoFocus={autoFocus} {...accessibility}
-                onChange={(event) => update(event.target.value, time)} />
+                onChange={(value) => update(value, time)} />
             <TimePicker label={`${label} time (24h)`} value={time} onChange={(value) => update(date, value)}
                 required={needsCompleteValue} disabled={disabled} {...accessibility} />
         </div>

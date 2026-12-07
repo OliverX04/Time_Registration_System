@@ -1,4 +1,5 @@
 import AppLayout from "../components/AppLayout.jsx"
+import { formatDateTime } from "../services/dateFormat.js"
 import { useRef, useState } from "react"
 import { inviteSupervisor } from "../services/supervisorService.js"
 
@@ -103,7 +104,7 @@ function RegisterSupervisor() {
                 {invitation && (
                     <section className="form-group" aria-labelledby="invitation-heading">
                         <h2 id="invitation-heading">Invitation link</h2>
-                        <p role="status">Share this link with {invitation.email}. It expires {new Date(invitation.expiresAt).toLocaleString(undefined, { hourCycle: "h23" })}.</p>
+                        <p role="status">Share this link with {invitation.email}. It expires {formatDateTime(invitation.expiresAt)}.</p>
                         <label htmlFor="invitation-link">Private setup link</label>
                         <input id="invitation-link" ref={linkInput} type="text" readOnly value={invitation.link} />
                         <button type="button" className="auth-button" onClick={copyLink}>Copy link</button>

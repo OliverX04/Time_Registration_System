@@ -55,6 +55,8 @@ export async function getSupervisorSummary() {
     return data
 }
 
+export const internshipActivationChanged = "internship-activation-changed"
+
 export async function activateIntern(internId, startDate) {
     const response = await fetch(
         `${API_URL}/internships/${encodeURIComponent(internId)}/activate`,
@@ -76,6 +78,7 @@ export async function activateIntern(internId, startDate) {
         throw error
     }
 
+    window.dispatchEvent(new Event(internshipActivationChanged))
     return data
 }
 

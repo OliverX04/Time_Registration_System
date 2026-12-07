@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
 import AppLayout from "../components/AppLayout.jsx"
+import { formatDate } from "../services/dateFormat.js"
 import { getAttendanceHistory } from "../services/attendanceService.js"
 import { getCurrentUser } from "../services/authService.js"
 import { unseenAttendanceDecisions } from "../services/attendanceDecisions.js"
@@ -159,15 +160,6 @@ function groupSessionsByDate(sessions) {
         dateKey,
         sessions: groupedSessions
     }))
-}
-
-function formatDate(timestamp) {
-    return new Date(timestamp).toLocaleDateString([], {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        year: "numeric"
-    })
 }
 
 function formatTime(timestamp) {

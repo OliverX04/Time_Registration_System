@@ -2,16 +2,16 @@ import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import AppLayout from "../components/AppLayout.jsx"
 import TimePicker from "../components/TimePicker.jsx"
+import { formatDateTime } from "../services/dateFormat.js"
 import { getToken, logoutUser } from "../services/authService.js"
 import { createDatabaseBackup, deleteDatabaseBackup, loadDatabaseBackups, restoreDatabaseBackup, saveBackupSchedule, uploadDatabaseFile } from "../services/databaseBackupService.js"
 import "../styles/databaseBackups.css"
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium", hourCycle: "h23" })
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 const backupTypes = { daily: "Daily backup", weekly: "Weekly backup", manual: "Manual backup", "before-restore": "Before restore" }
 
 function backupLabel(backup) {
-    return `${dateFormat.format(new Date(backup.createdAt))} (${backupTypes[backup.type]})`
+    return `${formatDateTime(backup.createdAt)} (${backupTypes[backup.type]})`
 }
 
 export default function DatabaseBackups() {

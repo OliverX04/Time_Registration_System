@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react"
 import AppLayout from "../components/AppLayout.jsx"
+import DateInput from "../components/DateInput.jsx"
 import TimePicker from "../components/TimePicker.jsx"
+import { formatDateTime } from "../services/dateFormat.js"
 import { loadReportSettings, previewReport, saveReportSettings, sendTestEmail } from "../services/attendanceReportService.js"
 import "../styles/attendanceReports.css"
 
@@ -127,14 +129,16 @@ export default function AttendanceReports() {
                                     <fieldset className="report-skip" key={i}>
                                         <legend>Break {i + 1}</legend>
                                         <div className="report-dates">
-                                            <label className="form-group">From
-                                                <input type="date" required value={skip.from}
-                                                    onChange={event => changeSkip(i, { from: event.target.value })} />
-                                            </label>
-                                            <label className="form-group">Through (optional)
-                                                <input type="date" min={skip.from} value={skip.to}
-                                                    onChange={event => changeSkip(i, { to: event.target.value })} />
-                                            </label>
+                                            <div className="form-group">
+                                                <label htmlFor={`report-skip-from-${i}`}>From</label>
+                                                <DateInput id={`report-skip-from-${i}`} required value={skip.from}
+                                                    onChange={(from) => changeSkip(i, { from })} />
+                                            </div>
+                                            <div className="form-group">
+                                                <label htmlFor={`report-skip-to-${i}`}>Through (optional)</label>
+                                                <DateInput id={`report-skip-to-${i}`} min={skip.from} value={skip.to}
+                                                    onChange={(to) => changeSkip(i, { to })} />
+                                            </div>
                                         </div>
                                         <label className="form-group">Reason (optional)
                                             <input value={skip.reason} placeholder="Winter break"
@@ -162,9 +166,10 @@ export default function AttendanceReports() {
                             <h2>Report preview</h2>
                             {!saved.settings.enabled && <p>The schedule is off. You can still preview a report.</p>}
                             {draft && <p><strong>Save your changes to update the preview.</strong></p>}
-                            <label className="form-group">Report date
-                                <input type="date" value={date} onChange={event => setSelectedDate(event.target.value)} />
-                            </label>
+                            <div className="form-group">
+                                <label htmlFor="report-preview-date">Report date</label>
+                                <DateInput id="report-preview-date" value={date ?? ""} onChange={setSelectedDate} />
+                            </div>
                             {date && <ReportPreview date={date} saved={saved} />}
                             <h2>Enabled Supervisors</h2>
                             <ul>{saved.recipients.map(email => <li key={email}>{email}</li>)}</ul>
@@ -214,7 +219,7 @@ function DeliveryStatus({ delivery }) {
             <h2>Last scheduled report</h2>
             {!run ? <p>No scheduled email attempts yet.</p> : (
                 <div role="status">
-                    <p>{new Date(run.attemptedAt).toLocaleString(undefined, { hourCycle: "h23" })}</p>
+                    <p>{formatDateTime(run.attemptedAt)}</p>
                     <p>{run.sent} accepted by the mail server · {run.failed} failed · {run.pending} unconfirmed</p>
                 </div>
             )}

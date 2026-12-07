@@ -1,15 +1,108 @@
+:root {
+    --ink: #172b42;
+    --muted: #516379;
+    --primary: #2055b5;
+    --primary-hover: #163f8d;
+    --selected: #e5efff;
+    --border: #cbd5e1;
+    --divider: #dfe6ee;
+    --canvas: #f4f7fa;
+    --subtle: #f7f9fc;
+    --success: #12643e;
+    --danger: #b4232c;
+    --control-border: #8191a5;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    color: var(--ink);
+    line-height: 1.45;
+    background: var(--canvas);
+}
+
 * {
     box-sizing: border-box;
 }
 
-html,
-body,
-#root {
+html, body, #root {
     margin: 0;
     min-height: 100%;
 }
 
 body {
     min-width: 320px;
-    font-family: Arial, Helvetica, sans-serif;
+}
+
+h1, h2, h3 {
+    line-height: 1.25;
+    text-wrap: balance;
+}
+
+h1 {
+    letter-spacing: -0.025em;
+}
+
+h2 {
+    font-size: 1.25rem;
+}
+
+h3 {
+    font-size: 1.0625rem;
+}
+
+a, summary {
+    color: var(--primary);
+    text-underline-offset: 0.16em;
+}
+
+button, input, select, textarea {
+    font: inherit;
+    color: inherit;
+    accent-color: var(--primary);
+}
+
+button, summary, select {
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+button:disabled {
+    cursor: default;
+}
+
+input::placeholder, textarea::placeholder {
+    color: var(--muted);
+    opacity: 1;
+}
+
+:is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="hidden"]):not([aria-invalid="true"]) {
+    border-color: var(--control-border);
+}
+
+:focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 3px;
+}
+
+table, time, input[type="time"], input[type="date"] {
+    font-variant-numeric: tabular-nums;
+}
+
+dialog {
+    color: var(--ink);
+    overscroll-behavior: contain;
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+    body :is(input, select, textarea):not([type="checkbox"], [type="radio"]) {
+        font-size: 1rem;
+    }
+
+    body button, body summary {
+        min-height: 44px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        transition-duration: 0s;
+        scroll-behavior: auto;
+    }
 }

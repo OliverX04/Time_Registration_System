@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react"
+import { confirmDiscard } from "../hooks/useUnsavedChanges.js"
+import { useEffect, useRef, useState } from "react"
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom"
 import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import { getAttendanceDecisionSummaries } from "../services/attendanceService.js"
@@ -93,7 +94,25 @@ function AppLayout({ children, readsDecisions = false }) {
         }
     }, [supervisorId, pathname, summaryVersion])
 
+    const menuButton = useRef(null)
+    useEffect(() => {
+        const heading = document.querySelector("#main-content h1")
+        if (heading && document.activeElement === document.body) {
+            heading.tabIndex = -1
+            heading.focus({ preventScroll: true })
+            window.scrollTo(0, 0)
+        }
+    }, [pathname])
+
+    function closeOnEscape(event) {
+        if (menuOpen && event.key === "Escape") {
+            setMenuOpen(false)
+            menuButton.current?.focus()
+        }
+    }
+
     function handleLogout() {
+        if (!confirmDiscard()) return
         logoutUser()
         navigate("/login")
     }
@@ -101,13 +120,14 @@ function AppLayout({ children, readsDecisions = false }) {
     return (
         <div className="app-layout">
             <a className="skip-link" href="#main-content">Skip to content</a>
-            <aside className="sidebar">
+            <aside className="sidebar" onKeyDown={closeOnEscape}>
+                <div className="sidebar-brand">Time Registration</div>
                 <div className="sidebar-header">
                     <div>
                         <strong>{user?.firstName} {user?.lastName}</strong>
                         <small>{isSupervisor ? "Supervisor" : "Intern"}</small>
                     </div>
-                    <button type="button" className="sidebar-toggle" aria-expanded={menuOpen}
+                    <button type="button" ref={menuButton} className="sidebar-toggle" aria-expanded={menuOpen}
                         aria-controls="main-navigation" onClick={() => setMenuOpen(!menuOpen)}>
                         {menuOpen ? "Close menu" : "Menu"}
                         {!menuOpen && <Badge count={isSupervisor ? awaitingCount + pendingCount : decisionCount}

@@ -2,6 +2,7 @@ import { notifyActivation } from "../services/emailService.js"
 import { trackDatabaseWork } from "../database/pendingWork.js"
 import express from "express"
 import db from "../database/db.js"
+import { revokeAccountAccess } from "../security/accountPassword.js"
 import { requireAuth } from "../security/requireAuth.js"
 import { copenhagenDate, parseStartDate } from "../validation/internshipDates.js"
 
@@ -381,6 +382,7 @@ internshipsRouter.post("/:internId/deactivate", requireSupervisor, (req, res) =>
             SET is_enabled = 0
             WHERE id = ?
         `).run(req.params.internId)
+        revokeAccountAccess(req.params.internId)
 
         return {
             status: 200,

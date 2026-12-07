@@ -12,10 +12,14 @@ export const replacePassword = db.transaction((id, oldHash, newHash, resetHash =
     `).run(newHash, id, oldHash)
     if (!result.changes) return false
 
+    revokeAccountAccess(id)
+    return true
+}).immediate
+
+export function revokeAccountAccess(id) {
     db.prepare(`
         INSERT INTO account_security (user_id, session_version) VALUES (?, 1)
         ON CONFLICT(user_id) DO UPDATE SET session_version = session_version + 1,
             reset_hash = NULL, expires_at = NULL, requested_at = NULL
     `).run(id)
-    return true
-}).immediate
+}

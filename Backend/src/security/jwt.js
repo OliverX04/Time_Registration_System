@@ -36,7 +36,7 @@ export function verifyToken(token) {
         throw new Error("The database has been restored since this login.")
     }
     if ((decoded.version ?? 0) !== sessionVersion(decoded.id)) {
-        throw new Error("Your password changed. Sign in again.")
+        throw new Error("This session has ended. Sign in again.")
     }
     return decoded
 }

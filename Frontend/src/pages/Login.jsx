@@ -40,6 +40,8 @@ function Login() {
                 <h1>Time registration</h1>
                 <p className="auth-subtitle">Log in with your email and password.</p>
 
+                {state?.sessionEnded && <p role="status">Your session ended. Sign in again to continue.</p>}
+
                 {state?.registeredEmail === email && (
                     <p className="success-message" role="status">
                         Account created. A Supervisor must activate your internship before you can log in.

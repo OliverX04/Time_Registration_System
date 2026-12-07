@@ -656,3 +656,15 @@ test("activation sends one sign-in notice and survives mail failure", async t =>
     assert.match(failed.body.notification, /could not be confirmed/)
     assert.equal(db.prepare("SELECT is_enabled FROM user_account WHERE id = 'offline'").pluck().get(), 1)
 })
+
+test("reactivation cannot revive a previous session or password reset", async () => {
+    const token = addAccount("returning", "INTERN")
+    const route = "/internships/returning"
+    assert.equal((await request("POST", route + "/activate")).status, 201)
+    db.prepare("INSERT INTO account_security (user_id, reset_hash) VALUES (?, ?)").run("returning", "old")
+    assert.equal((await request("GET", "/internships/me/status", undefined, token)).status, 200)
+    assert.equal((await request("POST", route + "/deactivate", { outcome: "COMPLETED" })).status, 200)
+    assert.equal((await request("POST", route + "/activate")).status, 201)
+    assert.equal((await request("GET", "/internships/me/status", undefined, token)).status, 401)
+    assert.equal(db.prepare("SELECT reset_hash FROM account_security WHERE user_id = ?").pluck().get("returning"), null)
+})

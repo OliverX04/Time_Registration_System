@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react"
+import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import { Navigate } from "react-router-dom"
 import {
     getToken,
@@ -15,6 +16,19 @@ function ProtectedRoute({ children, requiredRole }) {
 
     const [status, setStatus] = useState("checking")
 
+    const [revision, setRevision] = useState(0)
+    useAutoRefresh(() => setRevision(value => value + 1))
+
+    useEffect(() => {
+        function onLoginChange(event) {
+            if ((event.key === "jwt" || event.key === null) && getToken() !== token) {
+                window.location.reload()
+            }
+        }
+        window.addEventListener("storage", onLoginChange)
+        return () => window.removeEventListener("storage", onLoginChange)
+    }, [token])
+
     useEffect(() => {
         let cancelled = false
 
@@ -27,7 +41,7 @@ function ProtectedRoute({ children, requiredRole }) {
             try {
                 const isEnabled = await checkAccountStatus()
 
-                if (cancelled) return
+                if (cancelled || getToken() !== token) return
 
                 if (!isEnabled) {
                     logoutUser()
@@ -37,7 +51,7 @@ function ProtectedRoute({ children, requiredRole }) {
                 }
             } catch {
                 if (!cancelled) {
-                    setStatus("error")
+                    setStatus(previous => previous === "allowed" ? previous : "error")
                 }
             }
         }
@@ -47,10 +61,10 @@ function ProtectedRoute({ children, requiredRole }) {
         return () => {
             cancelled = true
         }
-    }, [token, userId])
+    }, [token, userId, revision])
 
     if (!token || !userId || status === "loggedOut") {
-        return <Navigate to="/login" replace />
+        return <Navigate to="/login" replace state={{ sessionEnded: status === "loggedOut" }} />
     }
 
     if (requiredRole && user.role !== requiredRole) {

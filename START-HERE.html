@@ -62,8 +62,11 @@
 <p>The default database is <code>Backend\data\database.sqlite</code>. Keep your installation folder and back up any records you need. A fresh extraction uses a separate database. The configured folder contains accounts and private settings. Share only the original clean ZIP.</p>
 
 <h2>Change the email settings</h2>
-<p>On an existing installation, turn off scheduled reports under <b>Attendance reports</b> and save first. Otherwise a report with Intern names could go to every enabled Supervisor as soon as the server restarts.</p>
+<p>For private testing, turn off scheduled reports under <b>Attendance reports</b> and weekly backup email under <b>Database backups</b>. Save both changes. The server checks both schedules on restart.</p>
 <p>Stop the server, double-click <b>Configure email.cmd</b> and choose the new option. Gmail and custom SMTP check the login before saving. This check sends no message. Review the confirmation and restart with <b>Start application.cmd</b>.</p>
+
+<h2>Email a weekly database backup</h2>
+<p>Open <b>Database backups → Weekly backup email</b>. Enable the Friday 15:00 schedule (Danish time), choose the Supervisors who need the full database and enter an additional mailbox if needed. Select <b>Save email settings</b>. Each recipient gets a separate message. To recover a backup, save the attached SQLite file and select it under <b>Load database</b>.</p>
 
 <h2 id="gmail">Test Gmail privately</h2>
 <ol>
@@ -92,9 +95,9 @@
 <p>For real users, configure HTTPS and set <code>APP_BASE_URL</code> in <code>Backend\.env</code> to the trusted address everyone can open, without <code>/login</code>. Restart the app. This optional setting overrides automatic address selection.</p>
 <h2>Keep your records when updating</h2>
 <ol>
-  <li>Disable scheduled reports while testing. In <b>Database backups</b>, create a backup and keep a protected copy outside the installation folder. Sign out and stop the server and Mailpit.</li>
+  <li>Disable scheduled reports and weekly backup email while testing. In <b>Database backups</b>, create a backup and keep a protected copy outside the installation folder. Sign out and stop the server and Mailpit.</li>
   <li>Extract the new ZIP into a separate folder. With both servers stopped, copy the old <code>Backend\data</code> folder and <code>Backend\.env</code> into the new <code>Backend</code> folder. Keep these private. If you set a custom database path, check it before starting.</li>
-  <li>Run <b>Setup.cmd</b>. It keeps the existing settings and accounts. Sign in, check the records and test delivery before enabling scheduled reports again.</li>
+  <li>Run <b>Setup.cmd</b>. It keeps the existing settings and accounts. Sign in, check the records and recipients, and test delivery before enabling email schedules again.</li>
 </ol>
 <h2>Start from scratch</h2>
 <p>Sign out and stop both programs. Extract a clean ZIP into an empty folder and run <b>Setup.cmd</b> without copying anything. Choose a new Supervisor. You can keep Node.js installed.</p>

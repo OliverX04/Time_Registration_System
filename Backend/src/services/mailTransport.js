@@ -30,3 +30,9 @@ export function createTransport(options) {
         ...options, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 30000
     })
 }
+
+// Other errors may occur after the server has already accepted the message.
+export function deliveryDefinitelyFailed(error) {
+    return error.responseCode >= 400 || error.command === "CONN" ||
+        ["EAUTH", "EDNS", "EENVELOPE", "ECONNECTION"].includes(error.code)
+}

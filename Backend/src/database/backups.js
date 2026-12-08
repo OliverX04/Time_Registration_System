@@ -9,7 +9,6 @@ import { copenhagenDate } from "../validation/internshipDates.js"
 const directory = `${databasePath}.backups`
 const scheduledName = /^(?:daily|weekly)-\d{4}-\d{2}-\d{2}(?:T\d{2}_\d{2})?\.sqlite$/
 const snapshotName = /^(?:before-restore|manual)-\d{4}-\d{2}-\d{2}T\d{2}_\d{2}_\d{2}\.\d{3}Z-[a-f0-9-]{36}\.sqlite$/
-const schedulePath = path.join(directory, "schedule.json")
 
 function hasEnabledSupervisor(connection) {
     return Boolean(connection.prepare(
@@ -29,9 +28,15 @@ function reserveDirectory(parent) {
     return fs.mkdtempSync(path.join(parent, ".time-registration-"))
 }
 
+export function readBackupMetadata(filename) {
+    const file = path.join(directory, filename)
+    if (!fs.existsSync(file)) return undefined
+    return JSON.parse(fs.readFileSync(file, "utf8"))
+}
+
 function readSchedule() {
-    if (!fs.existsSync(schedulePath)) return defaultSchedule
-    const settings = JSON.parse(fs.readFileSync(schedulePath, "utf8"))
+    const settings = readBackupMetadata("schedule.json")
+    if (settings === undefined) return defaultSchedule
     const schedule = validateSchedule(settings)
     if (!schedule || !Number.isFinite(Date.parse(settings.updatedAt))) {
         throw new Error("Invalid backup schedule on disk.")
@@ -51,17 +56,20 @@ export function setBackupSchedule(value) {
         return publicSchedule(current)
     }
 
+    writeBackupMetadata("schedule.json", { ...schedule, updatedAt: new Date().toISOString() })
+    return publicSchedule(schedule)
+}
+
+export function writeBackupMetadata(filename, settings) {
     fs.mkdirSync(directory, { recursive: true, mode: 0o700 })
     const scratch = reserveDirectory(directory)
     try {
-        const candidate = path.join(scratch, "schedule.json")
-        const settings = { ...schedule, updatedAt: new Date().toISOString() }
+        const candidate = path.join(scratch, filename)
         fs.writeFileSync(candidate, JSON.stringify(settings), { flag: "wx", mode: 0o600 })
-        fs.renameSync(candidate, schedulePath)
+        fs.renameSync(candidate, path.join(directory, filename))
     } finally {
         fs.rmSync(scratch, { recursive: true, force: true })
     }
-    return publicSchedule(schedule)
 }
 
 function saveSnapshot(filename) {
@@ -80,11 +88,17 @@ export function ensureScheduledBackup() {
     const schedule = readSchedule()
     const slot = latestScheduledSlot(schedule, new Date())
     if (schedule.updatedAt && slot <= latestScheduledSlot(schedule, new Date(schedule.updatedAt))) return
-    const filename = `${schedule.frequency}-${slot}.sqlite`
+    scheduledSnapshot(schedule.frequency, slot)
+}
+
+export function scheduledSnapshot(frequency, slot) {
+    const filename = `${frequency}-${slot}.sqlite`
     const target = path.join(directory, filename)
-    if (!fs.existsSync(target) && !fs.existsSync(`${target}.deleted`) && hasEnabledSupervisor(db)) {
-        saveSnapshot(filename)
-    }
+    if (fs.existsSync(`${target}.deleted`)) return null
+    if (fs.existsSync(target)) return target
+    if (!hasEnabledSupervisor(db)) return null
+    saveSnapshot(filename)
+    return target
 }
 
 export function createManualBackup() {

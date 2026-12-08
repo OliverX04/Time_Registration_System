@@ -49,7 +49,7 @@ export async function chooseEmail() {
         transport.close()
     }
     console.log("Login accepted. Your SMTP password will be saved locally in Backend/.env. Keep this folder private.")
-    console.log("An enabled schedule can email all Supervisors immediately on startup. Disable it first for private testing.")
+    console.log("The server checks attendance reports and weekly backup email on startup. Disable both schedules for private testing.")
     if (!await yes("Save real email settings?")) throw new Error("Cancelled.")
     return settings
 }

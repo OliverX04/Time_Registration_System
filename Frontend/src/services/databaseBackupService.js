@@ -39,6 +39,15 @@ export async function restoreDatabaseBackup(id) {
     })
 }
 
+export async function saveWeeklyBackupEmail(settings) {
+    const { weeklyEmail } = await request("/weekly-email", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(settings)
+    })
+    return weeklyEmail
+}
+
 export async function uploadDatabaseFile(file) {
     await request("/load", {
         method: "POST",

@@ -3,6 +3,7 @@ import db from "../database/db.js"
 import { createManualBackup, deleteBackup, getBackupSchedule, InvalidDatabaseFile, listBackups, loadDatabaseFile, restoreBackup, setBackupSchedule } from "../database/backups.js"
 import { hasPendingDatabaseWork } from "../database/pendingWork.js"
 import { requireAuth } from "../security/requireAuth.js"
+import { isSendingBackup, saveWeeklyBackupEmail, weeklyBackupEmailPage } from "../services/weeklyBackupEmail.js"
 
 export const databaseBackupsRouter = express.Router()
 const busy = { error: "An account request or email is still in progress. Try again in a moment." }
@@ -21,7 +22,14 @@ function requireSupervisor(req, res, next) {
 databaseBackupsRouter.use(requireAuth, requireSupervisor)
 
 databaseBackupsRouter.get("/", (req, res) => {
-    res.send({ backups: listBackups(), schedule: getBackupSchedule() })
+    res.send({ backups: listBackups(), schedule: getBackupSchedule(), weeklyEmail: weeklyBackupEmailPage() })
+})
+
+databaseBackupsRouter.put("/weekly-email", (req, res) => {
+    if (isSendingBackup()) return res.status(409).send(busy)
+    const error = saveWeeklyBackupEmail(req.body)
+    if (error) return res.status(400).send({ error })
+    res.send({ weeklyEmail: weeklyBackupEmailPage() })
 })
 
 databaseBackupsRouter.post("/", (req, res) => {
@@ -37,6 +45,7 @@ databaseBackupsRouter.put("/schedule", (req, res) => {
 })
 
 databaseBackupsRouter.delete("/:id", (req, res) => {
+    if (isSendingBackup(req.params.id)) return res.status(409).send(busy)
     if (!deleteBackup(req.params.id)) {
         return res.status(404).send({ error: "Backup not found." })
     }

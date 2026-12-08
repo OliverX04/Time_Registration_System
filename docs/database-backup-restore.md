@@ -29,3 +29,13 @@ The backend checks at startup and every minute, beginning once an enabled Superv
 Snapshots are kept beside the SQLite database in `<database path>.backups`. The default is `Backend/data/database.sqlite.backups`. The files contain account data, password hashes and time records. Keep this directory on persistent, access-restricted storage. Copies on the same disk share its failure risk. Use separate protected storage if recovery from disk loss is required.
 
 Use a single backend instance for this SQLite database. Restore briefly holds database access while the backend swaps files. If the dashboard reports a busy database, retry when the current request finishes. When a restore fails, check the backend logs before retrying. Snapshots are retained until removed by the operator.
+
+## Weekly backup email
+
+In **Database backups → Weekly backup email**, enable the Friday 15:00 schedule (Europe/Copenhagen). Select one or more active Supervisors or enter a single additional mailbox. Select **Save email settings**. The first run after enabling or editing recipients is the next scheduled Friday. Local daily or weekly backups keep their own schedule.
+
+Each address receives a separate message with the same standalone `.sqlite` attachment. The file contains personal records and password hashes. Choose mailboxes authorized to hold the full database. To recover, save the attachment and use **Load database**. The weekly snapshot is also available in the local restore list if your provider rejects the attachment.
+
+The backend catches up on the latest due week after downtime. Mailpit captures messages locally. SMTP uses the configured sender. Reload **Database backups** to see how many messages the mail server accepted, rejected or left unconfirmed. The backend retries definite failures hourly until the next weekly run. For an unconfirmed submission, check the mailbox before sharing a copy manually.
+
+Recipient selections and delivery history are stored alongside local backups on the host. A database restore keeps them. The backend skips disabled Supervisors. Select a Supervisor again after their email address changes. The additional address remains active until you remove it or turn off the schedule.

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import AppLayout from "../components/AppLayout.jsx"
 import TimePicker from "../components/TimePicker.jsx"
+import WeeklyBackupEmail from "../components/WeeklyBackupEmail.jsx"
 import { formatDateTime } from "../services/dateFormat.js"
 import { getToken, logoutUser } from "../services/authService.js"
 import { createDatabaseBackup, deleteDatabaseBackup, loadDatabaseBackups, restoreDatabaseBackup, saveBackupSchedule, uploadDatabaseFile } from "../services/databaseBackupService.js"
@@ -28,6 +29,7 @@ export default function DatabaseBackups() {
     const [deleteNotice, setDeleteNotice] = useState("")
     const [error, setError] = useState("")
     const [schedule, setSchedule] = useState(null)
+    const [weeklyEmail, setWeeklyEmail] = useState(null)
     const [savedSchedule, setSavedSchedule] = useState(null)
     const changed = JSON.stringify(schedule) !== JSON.stringify(savedSchedule)
     useUnsavedChanges(changed)
@@ -45,6 +47,7 @@ export default function DatabaseBackups() {
                 setBackups(data.backups)
                 setSchedule(data.schedule)
                 setSavedSchedule(data.schedule)
+                setWeeklyEmail(data.weeklyEmail)
             })
             .catch(error => {
                 if (!controller.signal.aborted) setError(error.message)
@@ -192,6 +195,7 @@ export default function DatabaseBackups() {
                         </button>
                     </form>
                 )}
+                {weeklyEmail && <WeeklyBackupEmail initial={weeklyEmail} busy={Boolean(busy)} />}
                 {!loading && !error && backups.length === 0 && <p>No backups available yet.</p>}
                 {backups.length > 0 && (
                     <form onSubmit={handleRestore}>

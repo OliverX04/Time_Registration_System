@@ -1,6 +1,7 @@
 import { app } from "./app.js"
 import { ensureScheduledBackup } from "./database/backups.js"
 import { sendDueReports } from "./services/reportDelivery.js"
+import { sendDueBackupEmail } from "./services/weeklyBackupEmail.js"
 
 const port = Number(process.env.PORT || 3100)
 const host = process.env.HOST || "0.0.0.0"
@@ -23,4 +24,5 @@ function checkBackupSchedule() {
     } catch (error) {
         console.error("Scheduled database backup failed:", error)
     }
+    sendDueBackupEmail().catch(() => console.error("Could not check the weekly backup email schedule."))
 }

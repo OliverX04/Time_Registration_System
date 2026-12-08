@@ -1,6 +1,6 @@
 import { trackDatabaseWork } from "../database/pendingWork.js"
 import { sendEmail } from "./emailService.js"
-import { mailSettings } from "./mailTransport.js"
+import { deliveryDefinitelyFailed, mailSettings } from "./mailTransport.js"
 import db from "../database/db.js"
 import { copenhagenDate, copenhagenTimestamp } from "../validation/internshipDates.js"
 import { getReportSettings, previewReport } from "./attendanceReports.js"
@@ -54,9 +54,7 @@ export const sendDueReports = trackDatabaseWork(async (now = new Date(), send = 
         } catch (error) {
             // A lost connection after submission may mean the server already accepted it.
             // Retry only definite failures. Leave uncertain deliveries pending for review.
-            const rejected = error.responseCode >= 400 || error.command === "CONN" ||
-                ["EAUTH", "EDNS", "EENVELOPE", "ECONNECTION"].includes(error.code)
-            status = rejected ? "failed" : "pending"
+            status = deliveryDefinitelyFailed(error) ? "failed" : "pending"
             console.error(`Attendance report for ${date} was not confirmed (${status}).`)
         }
         db.prepare("UPDATE report_delivery SET status = ? WHERE report_date = ? AND supervisor_id = ?")

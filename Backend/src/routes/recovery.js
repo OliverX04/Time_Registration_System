@@ -4,7 +4,7 @@ import db from "../database/db.js"
 import { trackDatabaseWork } from "../database/pendingWork.js"
 import { hashPassword } from "../security/password.js"
 import { replacePassword } from "../security/accountPassword.js"
-import { accountOrigins, isLocalOrigin, openingInstructions, selectOrigin } from "../services/accountLinks.js"
+import { isLocalOrigin, openingInstructions, recoveryOrigin } from "../services/accountLinks.js"
 import { sendEmail } from "../services/emailService.js"
 import { mailSettings } from "../services/mailTransport.js"
 import { validateEmail, validPassword } from "../validation/accounts.js"
@@ -46,8 +46,7 @@ recoveryRouter.post("/forgot-password", trackDatabaseWork(async (req, res) => {
     }
     const mail = mailSettings()
     if (!mail.options) return res.status(503).json(unavailable)
-    const origins = await accountOrigins(req.socket.server)
-    const origin = selectOrigin(origins, req.body.origin) ?? selectOrigin(origins)
+    const origin = await recoveryOrigin(req.socket, req.body.origin)
     if (!origin) return res.status(503).json(unavailable)
 
     // Respond before contacting the mail server so delivery cannot reveal account membership.

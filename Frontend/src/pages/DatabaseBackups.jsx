@@ -1,3 +1,4 @@
+import useUnsavedChanges from "../hooks/useUnsavedChanges.js"
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import AppLayout from "../components/AppLayout.jsx"
@@ -27,6 +28,9 @@ export default function DatabaseBackups() {
     const [deleteNotice, setDeleteNotice] = useState("")
     const [error, setError] = useState("")
     const [schedule, setSchedule] = useState(null)
+    const [savedSchedule, setSavedSchedule] = useState(null)
+    const changed = JSON.stringify(schedule) !== JSON.stringify(savedSchedule)
+    useUnsavedChanges(changed)
     const [savingSchedule, setSavingSchedule] = useState(false)
     const [scheduleError, setScheduleError] = useState("")
     const [scheduleNotice, setScheduleNotice] = useState("")
@@ -40,6 +44,7 @@ export default function DatabaseBackups() {
             .then(data => {
                 setBackups(data.backups)
                 setSchedule(data.schedule)
+                setSavedSchedule(data.schedule)
             })
             .catch(error => {
                 if (!controller.signal.aborted) setError(error.message)
@@ -80,7 +85,9 @@ export default function DatabaseBackups() {
         setScheduleNotice("")
         setScheduleError("")
         try {
-            setSchedule(await saveBackupSchedule(schedule))
+            const saved = await saveBackupSchedule(schedule)
+            setSchedule(saved)
+            setSavedSchedule(saved)
             setScheduleNotice("Backup schedule saved.")
         } catch (error) {
             setScheduleError(error.message)
@@ -180,7 +187,7 @@ export default function DatabaseBackups() {
                         </div>
                         {scheduleError && <p className="error-message" role="alert">{scheduleError}</p>}
                         {scheduleNotice && <p className="success-message" role="status">{scheduleNotice}</p>}
-                        <button type="submit" className="auth-button" disabled={busy}>
+                        <button type="submit" className="auth-button" disabled={busy || !changed}>
                             {savingSchedule ? "Saving…" : "Save schedule"}
                         </button>
                     </form>

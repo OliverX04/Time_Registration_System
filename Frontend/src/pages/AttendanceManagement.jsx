@@ -1,3 +1,4 @@
+import useUnsavedChanges from "../hooks/useUnsavedChanges.js"
 import { useEffect, useState } from "react"
 import AppLayout from "../components/AppLayout.jsx"
 import { DateTimePicker } from "../components/TimePicker.jsx"
@@ -18,6 +19,9 @@ function AttendanceManagement() {
     const [search, setSearch] = useState("")
     const [attendance, setAttendance] = useState(null)
     const [form, setForm] = useState(null)
+    const [original, setOriginal] = useState(null)
+    const dirty = Boolean(form && JSON.stringify(form) !== JSON.stringify(original))
+    useUnsavedChanges(dirty)
     const [fieldErrors, setFieldErrors] = useState({})
     const [isInternsLoading, setIsInternsLoading] = useState(true)
     const [isLoading, setIsLoading] = useState(false)
@@ -74,6 +78,7 @@ function AttendanceManagement() {
     }, [selectedInternId, attendanceVersion])
 
     function changeIntern(event) {
+        if (dirty && !window.confirm("Discard the attendance changes?")) return
         setSelectedInternId(event.target.value)
         setIsLoading(Boolean(event.target.value))
         setAttendance(null)
@@ -88,13 +93,26 @@ function AttendanceManagement() {
         const internship = session
             ? attendance.internships.find((item) => item.id === session.internshipId)
             : attendance.internships.find((item) => !item.endedAt) || attendance.internships[0]
-        setForm(createForm(internship, session))
+        const initial = createForm(internship, session)
+        setOriginal(initial)
+        setForm(initial)
         setFieldErrors({})
         setError("")
         setSuccess("")
     }
 
+    function changeInternship(event) {
+        if (dirty && !window.confirm("Discard these times and switch internship?")) return
+        const internship = attendance.internships.find(item => item.id === event.target.value)
+        const initial = createForm(internship)
+        setOriginal(initial)
+        setForm(initial)
+        setFieldErrors({})
+        setError("")
+    }
+
     function reloadAttendance() {
+        if (dirty && !window.confirm("Discard the attendance changes and reload?")) return
         setIsLoading(true)
         setForm(null)
         setFieldErrors({})
@@ -237,7 +255,7 @@ function AttendanceManagement() {
                     {!form.session && attendance.internships.length > 1 && <div className="form-group">
                         <label htmlFor="attendance-internship">Internship</label>
                         <select id="attendance-internship" value={form.internshipId} disabled={isSaving}
-                            onChange={(event) => setForm(createForm(attendance.internships.find((item) => item.id === event.target.value)))}>
+                            onChange={changeInternship}>
                             {attendance.internships.map((internship) => <option key={internship.id} value={internship.id}>
                                 {formatInternship(internship)}
                             </option>)}
@@ -246,21 +264,24 @@ function AttendanceManagement() {
                     <div className="attendance-form-times">
                         <div className="form-group">
                             <label htmlFor="correction-check-in">Check-in</label>
-                            <DateTimePicker id="correction-check-in" label="Check-in" value={form.checkedInAt} required autoFocus disabled={isSaving}
+                            <DateTimePicker key={form.internshipId} id="correction-check-in" label="Check-in" value={form.checkedInAt} required autoFocus disabled={isSaving}
                                 aria-invalid={Boolean(fieldErrors.checkedInAt)} aria-describedby={fieldErrors.checkedInAt ? "correction-check-in-error" : undefined}
+                                onValidityChange={valid => setForm(current => ({ ...current, validStart: valid }))}
                                 onChange={(value) => setForm((current) => ({ ...current, checkedInAt: value }))} />
                             {fieldErrors.checkedInAt && <p className="field-error" id="correction-check-in-error">{fieldErrors.checkedInAt}</p>}
                         </div>
                         <div className="form-group">
                             <label htmlFor="correction-check-out">Check-out <span className="attendance-optional">optional</span></label>
-                            <DateTimePicker key={form.checkOutReset} id="correction-check-out" label="Check-out"
+                            <DateTimePicker key={form.internshipId + "-" + form.checkOutReset} id="correction-check-out" label="Check-out"
                                 value={form.checkedOutAt} disabled={isSaving}
                                 aria-invalid={Boolean(fieldErrors.checkedOutAt)} aria-describedby={`correction-check-out-hint${fieldErrors.checkedOutAt ? " correction-check-out-error" : ""}`}
+                                onValidityChange={valid => setForm(current => ({ ...current, validEnd: valid }))}
                                 onChange={(value) => setForm((current) => ({ ...current, checkedOutAt: value }))} />
-                            {form.checkedOutAt && <button className="attendance-action" type="button" disabled={isSaving}
+                            {(form.checkedOutAt || !form.validEnd) && <button className="attendance-action" type="button" disabled={isSaving}
                                 onClick={() => setForm((current) => ({
                                     ...current,
                                     checkedOutAt: "",
+                                    validEnd: true,
                                     checkOutReset: current.checkOutReset + 1
                                 }))}>Clear check-out</button>}
                             <small id="correction-check-out-hint">Leave empty only if the Intern is still checked in.</small>
@@ -310,6 +331,8 @@ function createForm(internship, session = null) {
         session,
         internshipId: internship.id,
         checkOutReset: 0,
+        validStart: true,
+        validEnd: true,
         checkedInAt: toLocalInputValue(session?.checkedInAt || new Date(start).toISOString()),
         checkedOutAt: session ? toLocalInputValue(session.checkedOutAt) : toLocalInputValue(new Date(end).toISOString())
     }

@@ -4,9 +4,9 @@
     justify-content: space-between;
     gap: 20px;
     padding: 20px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--divider);
     border-radius: 7px;
-    background-color: #f9fafb;
+    background-color: var(--subtle);
 }
 
 .attendance-status,
@@ -15,13 +15,13 @@
 }
 
 .attendance-status {
-    color: #1f2937;
+    color: var(--ink);
 }
 
 .attendance-time {
     margin-top: 6px;
-    color: #6b7280;
-    font-size: 14px;
+    color: var(--muted);
+    font-size: var(--small);
 }
 
 .attendance-button {
@@ -52,7 +52,7 @@
     flex-wrap: wrap;
     gap: 6px 12px;
     padding-bottom: 10px;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--divider);
 }
 
 .attendance-date,
@@ -61,18 +61,18 @@
 }
 
 .attendance-date {
-    color: #1f2937;
-    font-size: 18px;
+    color: var(--ink);
+    font-size: 1.125rem;
 }
 
 .attendance-day-total {
-    color: #6b7280;
-    font-size: 13px;
+    color: var(--muted);
+    font-size: var(--small);
 }
 
 .attendance-day-total strong {
-    color: #1f2937;
-    font-size: 15px;
+    color: var(--ink);
+    font-size: var(--body);
 }
 
 .attendance-entry-headings,
@@ -84,8 +84,8 @@
 
 .attendance-entry-headings {
     padding: 10px 0 4px;
-    color: #6b7280;
-    font-size: 12px;
+    color: var(--muted);
+    font-size: 0.8125rem;
 }
 
 .attendance-entry {
@@ -101,8 +101,8 @@
 }
 
 .attendance-entry strong {
-    color: #1f2937;
-    font-size: 14px;
+    color: var(--ink);
+    font-size: var(--small);
 }
 
 .attendance-request-link {
@@ -116,12 +116,20 @@
     width: 36px;
     height: 36px;
     padding: 0;
-    font-size: 18px;
+    font-size: 1.125rem;
     line-height: 1;
 }
 
-.attendance-entry-label {
-    display: none;
+/* The wide layout shows column headings. Keep each value labelled for screen readers. */
+@container (width > 34rem) {
+    .attendance-entry-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
 }
 
 .attendance-history-card .attendance-form-actions {
@@ -145,8 +153,8 @@
     .attendance-entry-label {
         display: block;
         margin-bottom: 2px;
-        color: #6b7280;
-        font-size: 12px;
+        color: var(--muted);
+        font-size: 0.8125rem;
     }
 
     .attendance-history-card .attendance-form-times {
@@ -165,7 +173,7 @@
     }
 }
 .attendance-history-link {
-    color: #4b5563;
+    color: var(--muted);
     font-size: 0.875rem;
     text-decoration: underline;
 }

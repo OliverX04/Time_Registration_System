@@ -11,7 +11,8 @@ test("scheduled backups support Supervisor-only configuration, deletion, restore
     const database = await import("../src/database/db.js")
     const { ensureScheduledBackup } = await import("../src/database/backups.js")
     const { createToken } = await import("../src/security/jwt.js")
-    const { trackDatabaseWork } = await import("../src/database/pendingWork.js")
+    const { sendDueReports } = await import("../src/services/reportDelivery.js")
+    const { saveReportSettings } = await import("../src/services/attendanceReports.js")
     const { app } = await import("../src/app.js")
     const server = app.listen(0, "127.0.0.1")
     t.after(async () => {
@@ -40,6 +41,10 @@ test("scheduled backups support Supervisor-only configuration, deletion, restore
     `)
     insert.run(supervisor.id, supervisor.email, supervisor.role)
     insert.run(intern.id, intern.email, intern.role)
+    database.default.prepare(`
+        INSERT INTO account_security (user_id, reset_hash, expires_at)
+        VALUES (?, 'fixture-reset-hash', '2099-01-01T00:00:00Z')
+    `).run(intern.id)
     database.default.prepare(`
         INSERT INTO supervisor_invitation (issued_by_user_id, first_name, last_name, email, token_hash, expires_at)
         VALUES (?, 'Invited', 'Supervisor', 'invite@example.test', 'fixture-hash', '2099-01-01T00:00:00Z')
@@ -104,10 +109,17 @@ test("scheduled backups support Supervisor-only configuration, deletion, restore
     assert.equal((await getBackups(restoreToken)).some(backup => backup.id === weeklyId), false)
     assert.equal((await request(restoreToken, { id: weeklyId })).status, 404)
 
+    // Hold a scheduled delivery open while the Supervisor tries both ways to replace the database.
+    process.env.MAIL_MODE = "mailpit"
+    database.default.prepare("INSERT INTO internship (intern_id, started_at) VALUES (?, ?)").run(intern.id, "2026-11-01T00:00:00Z")
+    saveReportSettings(supervisor.id, { enabled: true, cutoff: "09:00", weekdays: [5], skips: [] })
     const { promise, resolve } = Promise.withResolvers()
-    const inFlight = trackDatabaseWork(() => promise)()
+    const inFlight = sendDueReports(new Date(), () => promise)
     try {
-        assert.equal((await request(restoreToken, restorePoint)).status, 409)
+        const blocked = await request(restoreToken, restorePoint)
+        assert.equal(blocked.status, 409)
+        assert.match((await blocked.json()).error, /email/)
+        assert.equal((await request(restoreToken, {}, "/load")).status, 409)
     } finally {
         resolve()
         await inFlight
@@ -117,6 +129,7 @@ test("scheduled backups support Supervisor-only configuration, deletion, restore
     assert.equal((await request(restoreToken, restorePoint)).status, 200)
     assert.equal(readName(), "Original")
     assert.equal(database.default.prepare("SELECT COUNT(*) FROM supervisor_invitation WHERE used_at IS NULL").pluck().get(), 0)
+    assert.equal(database.default.prepare("SELECT COUNT(*) FROM account_security").pluck().get(), 0)
     assert.equal((await request(restoreToken)).status, 401)
 
     const nextToken = createToken(supervisor)

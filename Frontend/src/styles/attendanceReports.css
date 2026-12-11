@@ -1,6 +1,6 @@
 .attendance-reports {
     max-width: 980px;
-    color: #1f2937;
+    color: var(--ink);
 }
 
 .report-columns {
@@ -51,7 +51,7 @@
     padding: 6px 0;
 }
 
-.report-columns li {
+.report-columns li, .report-test-recipient {
     overflow-wrap: anywhere;
 }
 
@@ -61,15 +61,15 @@
     column-gap: 16px;
 }
 
-.report-dates label {
+.report-dates > .form-group {
     flex: 1 1 160px;
 }
 
 .report-notice, .report-preview, .report-columns .report-skip {
     padding: 16px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--divider);
     border-radius: 8px;
-    background: #f8fafc;
+    background: var(--subtle);
     margin-bottom: 16px;
 }
 
@@ -101,4 +101,21 @@
     .report-days {
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
+}
+
+.report-delivery, .report-skips {
+    margin: 12px 0 20px;
+    border-block: 1px solid var(--border);
+    overflow-wrap: anywhere;
+}
+
+.attendance-reports summary {
+    cursor: pointer;
+    padding: 12px 0;
+    color: var(--primary);
+    font-weight: 600;
+}
+
+.attendance-reports details[open] {
+    padding-bottom: 16px;
 }

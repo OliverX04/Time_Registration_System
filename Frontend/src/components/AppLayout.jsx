@@ -1,31 +1,42 @@
-import { useEffect, useState } from "react"
+import { confirmDiscard } from "../hooks/useUnsavedChanges.js"
+import { useEffect, useRef, useState } from "react"
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom"
 import useAutoRefresh from "../hooks/useAutoRefresh.js"
-import { attendanceQueueChanged, getAttendanceDecisionSummaries } from "../services/attendanceService.js"
+import { getAttendanceDecisionSummaries } from "../services/attendanceService.js"
 import { attendanceDecisionsSeen, unseenAttendanceDecisions } from "../services/attendanceDecisions.js"
-import { getSupervisorSummary, internshipActivationChanged } from "../services/internshipService.js"
+import { getSupervisorSummary, supervisorCountsChanged } from "../services/internshipService.js"
 import {
     getCurrentUser,
     logoutUser
 } from "../services/authService.js"
 import "../styles/sidebar.css"
 
-function AppLayout({ children }) {
+function Badge({ count, label }) {
+    if (!count) return null
+    return (
+        <span className="sidebar-notification-badge" role="img" aria-label={label} title={label}>
+            {count > 99 ? "99+" : count}
+        </span>
+    )
+}
+
+function AppLayout({ children, readsDecisions = false }) {
     const [menuOpen, setMenuOpen] = useState(false)
     const navigate = useNavigate()
     const user = getCurrentUser()
-    const internId = user?.role === "INTERN" ? user.id : null
+    const internId = user?.role === "INTERN" && !readsDecisions ? user.id : null
     const { pathname } = useLocation()
     const [decisionCount, setDecisionCount] = useState(0)
     const isSupervisor = user?.role === "SUPERVISOR"
     const supervisorId = isSupervisor ? user.id : null
     const [summary, setSummary] = useState({ counts: null, error: "" })
     const [summaryVersion, setSummaryVersion] = useState(0)
-    useAutoRefresh(() => setSummaryVersion((version) => version + 1))
-    const pendingCount = summary.counts?.pendingCorrections
+    useAutoRefresh(() => setSummaryVersion((version) => version + 1), !readsDecisions)
+    const pendingCount = summary.counts?.pendingCorrections ?? 0
     const awaitingCount = summary.counts?.awaitingActivation ?? 0
-    const menuCount = isSupervisor ? awaitingCount + (pendingCount ?? 0) : decisionCount
-    const awaitingLabel = `${awaitingCount} Intern${awaitingCount === 1 ? "" : "s"} awaiting activation`
+    const awaitingLabel = awaitingCount === 1 ? "1 Intern awaiting activation" : `${awaitingCount} Interns awaiting activation`
+    const pendingLabel = pendingCount === 1 ? "1 pending correction request" : `${pendingCount} pending correction requests`
+    const decisionLabel = decisionCount === 1 ? "1 unread correction decision" : `${decisionCount} unread correction decisions`
     const homePath = isSupervisor
         ? "/supervisor-dashboard"
         : "/intern-dashboard"
@@ -76,16 +87,32 @@ function AppLayout({ children }) {
         }
 
         loadSummary()
-        window.addEventListener(attendanceQueueChanged, loadSummary)
-        window.addEventListener(internshipActivationChanged, loadSummary)
+        window.addEventListener(supervisorCountsChanged, loadSummary)
         return () => {
             active = false
-            window.removeEventListener(attendanceQueueChanged, loadSummary)
-            window.removeEventListener(internshipActivationChanged, loadSummary)
+            window.removeEventListener(supervisorCountsChanged, loadSummary)
         }
     }, [supervisorId, pathname, summaryVersion])
 
+    const menuButton = useRef(null)
+    useEffect(() => {
+        const heading = document.querySelector("#main-content h1")
+        if (heading && document.activeElement === document.body) {
+            heading.tabIndex = -1
+            heading.focus({ preventScroll: true })
+            window.scrollTo(0, 0)
+        }
+    }, [pathname])
+
+    function closeOnEscape(event) {
+        if (menuOpen && event.key === "Escape") {
+            setMenuOpen(false)
+            menuButton.current?.focus()
+        }
+    }
+
     function handleLogout() {
+        if (!confirmDiscard()) return
         logoutUser()
         navigate("/login")
     }
@@ -93,23 +120,20 @@ function AppLayout({ children }) {
     return (
         <div className="app-layout">
             <a className="skip-link" href="#main-content">Skip to content</a>
-            <aside className="sidebar">
+            <aside className="sidebar" onKeyDown={closeOnEscape}>
+                <div className="sidebar-brand">Time Registration</div>
                 <div className="sidebar-header">
                     <div>
                         <strong>{user?.firstName} {user?.lastName}</strong>
                         <small>{isSupervisor ? "Supervisor" : "Intern"}</small>
                     </div>
-                    <button type="button" className="sidebar-toggle" aria-expanded={menuOpen}
+                    <button type="button" ref={menuButton} className="sidebar-toggle" aria-expanded={menuOpen}
                         aria-controls="main-navigation" onClick={() => setMenuOpen(!menuOpen)}>
                         {menuOpen ? "Close menu" : "Menu"}
-                        {!menuOpen && menuCount > 0 && (
-                            <span className="sidebar-notification-badge" aria-label={`${menuCount} notifications`}>{menuCount > 99 ? "99+" : menuCount}</span>
-                        )}
+                        {!menuOpen && <Badge count={isSupervisor ? awaitingCount + pendingCount : decisionCount}
+                            label={isSupervisor ? `${awaitingLabel}, ${pendingLabel}` : decisionLabel} />}
                     </button>
                 </div>
-                {isSupervisor && <span className="sidebar-notification-status" role="status">
-                    {awaitingCount > 0 ? awaitingLabel : ""}
-                </span>}
                 <nav id="main-navigation" className={menuOpen ? "sidebar-navigation is-open" : "sidebar-navigation"}
                     aria-label="Main navigation" onClick={() => setMenuOpen(false)}>
                     <NavLink className="sidebar-link" to={homePath} end>
@@ -118,12 +142,14 @@ function AppLayout({ children }) {
 
                     {isSupervisor && (
                         <>
-                            <div className="sidebar-intern-links">
+                            <div className="sidebar-interns">
                                 <NavLink className="sidebar-link" to={`${homePath}/interns`}>Interns</NavLink>
-                                {awaitingCount > 0 && <Link className="sidebar-awaiting-link"
-                                    to={`${homePath}/interns?status=awaiting`} aria-label={awaitingLabel} title={awaitingLabel}>
-                                    <span className="sidebar-notification-badge" aria-hidden="true">{awaitingCount > 99 ? "99+" : awaitingCount}</span>
-                                </Link>}
+                                {awaitingCount > 0 && (
+                                    <Link className="sidebar-activation-link" to={`${homePath}/interns?status=awaiting`}
+                                        state={{ showAwaiting: true }} aria-label={`View ${awaitingLabel}`}>
+                                        <Badge count={awaitingCount} label={awaitingLabel} />
+                                    </Link>
+                                )}
                             </div>
                             <NavLink className="sidebar-link" to={`${homePath}/projects`}>Projects</NavLink>
                         </>
@@ -133,23 +159,14 @@ function AppLayout({ children }) {
                     {!isSupervisor && (
                         <NavLink className="sidebar-link sidebar-link-with-badge" to={`${homePath}/attendance-history`}>
                             Attendance history
-                            {decisionCount > 0 && (
-                                <span className="sidebar-notification-badge"
-                                    aria-label={`${decisionCount} unread correction notifications`}>
-                                    {decisionCount > 99 ? "99+" : decisionCount}
-                                </span>
-                            )}
+                            <Badge count={decisionCount} label={decisionLabel} />
                         </NavLink>
                     )}
 
                     {isSupervisor && (
                         <NavLink className="sidebar-link sidebar-link-with-badge" to={`${homePath}/attendance`}>
                             Attendance
-                            {pendingCount > 0 && (
-                                <span className="sidebar-notification-badge" aria-label={`${pendingCount} pending correction requests`}>
-                                    {pendingCount > 99 ? "99+" : pendingCount}
-                                </span>
-                            )}
+                            <Badge count={pendingCount} label={pendingLabel} />
                         </NavLink>
                     )}
 

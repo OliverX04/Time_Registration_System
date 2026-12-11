@@ -12,9 +12,14 @@ attendanceRouter.get("/management/correction-requests", requireSupervisor, (req,
 })
 
 attendanceRouter.post("/management/correction-requests/:id/review", requireSupervisor, (req, res) => {
-    const { decision } = req.body ?? {}
+    const { decision, rejectionReason = "" } = req.body ?? {}
     if (decision !== "APPROVED" && decision !== "REJECTED") {
         return res.status(400).send({ error: "Choose approve or reject." })
+    }
+
+    if (typeof rejectionReason !== "string" || rejectionReason.length > 300 ||
+        (decision !== "REJECTED" && rejectionReason.trim())) {
+        return res.status(400).send({ error: "Only rejected requests can include a reason, up to 300 characters." })
     }
 
     const result = db.transaction(() => {
@@ -52,6 +57,10 @@ attendanceRouter.post("/management/correction-requests/:id/review", requireSuper
         db.prepare(`
             UPDATE attendance_correction_request SET status = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ?
         `).run(decision, req.user.id, new Date().toISOString(), request.id)
+        if (rejectionReason.trim()) {
+            db.prepare("INSERT INTO attendance_rejection (request_id, reason) VALUES (?, ?)")
+                .run(request.id, rejectionReason.trim())
+        }
         return { status: 200, body: { status: decision } }
     }).immediate()
 
@@ -331,12 +340,13 @@ function findIntern(userId) {
 function listCorrections(internId = null, reviewed = false) {
     return db.prepare(`
         SELECT r.id, i.intern_id AS internId, r.session_id AS sessionId, r.original_in AS originalIn, r.original_out AS originalOut,
-            r.proposed_in AS proposedIn, r.proposed_out AS proposedOut, r.reason, r.status,
+            r.proposed_in AS proposedIn, r.proposed_out AS proposedOut, r.reason, r.status, rejection.reason AS rejectionReason,
             r.created_at AS createdAt, r.reviewed_at AS reviewedAt,
             u.first_name AS firstName, u.last_name AS lastName, u.email
         FROM attendance_correction_request r
         JOIN internship i ON i.id = r.internship_id
         JOIN user_account u ON u.id = i.intern_id
+        LEFT JOIN attendance_rejection rejection ON rejection.request_id = r.id
         WHERE (? IS NULL AND (r.status <> 'PENDING') = ?) OR i.intern_id = ?
         ORDER BY CASE WHEN ? = 1 THEN r.reviewed_at ELSE r.created_at END DESC, r.id DESC
     `).all(internId, Number(reviewed), internId, Number(reviewed))

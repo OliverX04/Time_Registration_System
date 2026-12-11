@@ -1,3 +1,4 @@
+import useUnsavedChanges from "../hooks/useUnsavedChanges.js"
 import { useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import AppLayout from "../components/AppLayout.jsx"
@@ -15,7 +16,15 @@ export default function AttendanceCorrectionRequest() {
     const [requestType, setRequestType] = useState("existing")
     const [selection, setSelection] = useState("")
     const [busy, setBusy] = useState(false)
+    const [dirty, setDirty] = useState(false)
+    const clearDraft = useUnsavedChanges(dirty)
     const navigate = useNavigate()
+
+    function canSwitch() {
+        if (dirty && !window.confirm("Discard the changes to this correction?")) return false
+        setDirty(false)
+        return true
+    }
 
     useEffect(() => {
         let active = true
@@ -52,6 +61,7 @@ export default function AttendanceCorrectionRequest() {
                     <label className="form-group">
                         What would you like to do?
                         <select value={requestType} disabled={busy} onChange={(event) => {
+                            if (!canSwitch()) return
                             setRequestType(event.target.value)
                             setSelection("")
                         }}>
@@ -64,7 +74,7 @@ export default function AttendanceCorrectionRequest() {
                     <label className="form-group">
                         Attendance entry
                         <select value={selection} disabled={busy || sessionsByDay.size === 0}
-                            onChange={(event) => setSelection(event.target.value)}>
+                            onChange={(event) => { if (canSwitch()) setSelection(event.target.value) }}>
                             <option value="">{sessionsByDay.size ? "Choose a day and time" : "No attendance entries yet"}</option>
                             {[...sessionsByDay].map(([day, sessions]) => <optgroup key={day} label={day}>
                                 {sessions.map((item) => <option key={item.id} value={item.id} disabled={pendingIds.has(item.id)}>
@@ -77,9 +87,12 @@ export default function AttendanceCorrectionRequest() {
                 )}
                 {(requestType === "missing" || session) && (
                     <AttendanceRequestForm key={session?.id ?? requestType} session={session} internships={history.internships}
-                        busy={busy} setBusy={setBusy}
+                        busy={busy} setBusy={setBusy} onEdit={() => setDirty(true)}
                         onCancel={() => navigate(historyPath)}
-                        onSubmitted={() => navigate(historyPath, { replace: true, state: { correctionSubmitted: true } })} />
+                        onSubmitted={() => {
+                            clearDraft()
+                            navigate(historyPath, { replace: true, state: { correctionSubmitted: true } })
+                        }} />
                 )}
             </div>
         </AppLayout>
@@ -87,5 +100,5 @@ export default function AttendanceCorrectionRequest() {
 }
 
 function formatTime(timestamp) {
-    return new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    return new Date(timestamp).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
 }

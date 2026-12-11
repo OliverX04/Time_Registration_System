@@ -5,6 +5,7 @@ import { hasPendingDatabaseWork } from "../database/pendingWork.js"
 import { requireAuth } from "../security/requireAuth.js"
 
 export const databaseBackupsRouter = express.Router()
+const busy = { error: "An account request or email is still in progress. Try again in a moment." }
 
 function requireSupervisor(req, res, next) {
     const supervisor = db.prepare(
@@ -44,7 +45,7 @@ databaseBackupsRouter.delete("/:id", (req, res) => {
 
 databaseBackupsRouter.post("/restore", (req, res) => {
     if (hasPendingDatabaseWork()) {
-        return res.status(409).send({ error: "The database is busy. Try restoring again in a moment." })
+        return res.status(409).send(busy)
     }
     try {
         if (!restoreBackup(req.body?.id)) {
@@ -62,7 +63,7 @@ const databaseUpload = express.raw({ type: "application/octet-stream", limit: "3
 // Recheck authorization after reading the file in case another restore completed during upload.
 databaseBackupsRouter.post("/load", databaseUpload, requireAuth, requireSupervisor, (req, res) => {
     if (hasPendingDatabaseWork()) {
-        return res.status(409).send({ error: "The database is busy. Try loading the file again in a moment." })
+        return res.status(409).send(busy)
     }
     try {
         loadDatabaseFile(req.body)

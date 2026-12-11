@@ -7,6 +7,10 @@ export function toCorrectionInput(timestamp) {
 export function readCorrectionTime(data, name, original) {
     const date = data.get(`${name}Date`)
     const time = data.get(`${name}Time`)
+    return parseLocalTime(date, time, original)
+}
+
+export function parseLocalTime(date, time, original) {
     if (!date || typeof time !== "string" || !/^(?:[01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(time)) return null
     const value = `${date}T${time.padStart(5, "0")}`
     if (original && value === toCorrectionInput(original)) return original

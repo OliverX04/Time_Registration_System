@@ -46,6 +46,8 @@ export async function getInterns() {
     return data.interns
 }
 
+export const supervisorCountsChanged = "supervisor-counts-changed"
+
 export async function getSupervisorSummary() {
     const response = await fetch(`${API_URL}/internships/summary`, {
         headers: { Authorization: `Bearer ${getToken()}` }
@@ -54,8 +56,6 @@ export async function getSupervisorSummary() {
     if (!response.ok) throw new Error(data.error || "Could not load Supervisor counts.")
     return data
 }
-
-export const internshipActivationChanged = "internship-activation-changed"
 
 export async function activateIntern(internId, startDate) {
     const response = await fetch(
@@ -78,7 +78,6 @@ export async function activateIntern(internId, startDate) {
         throw error
     }
 
-    window.dispatchEvent(new Event(internshipActivationChanged))
     return data
 }
 

@@ -1,3 +1,4 @@
+import ShareLink from "../components/ShareLink.jsx"
 import { Link } from "react-router-dom"
 import AppLayout from "../components/AppLayout.jsx"
 
@@ -25,6 +26,10 @@ function SupervisorDashboard() {
                             <strong>Attendance requests to review</strong>
                         </Link>
                     </div>
+                    <section>
+                        <h2>Share the app</h2>
+                        <ShareLink />
+                    </section>
                 </div>
             )}
         </AppLayout>

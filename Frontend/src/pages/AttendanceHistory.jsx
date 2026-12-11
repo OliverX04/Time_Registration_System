@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
+import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import AppLayout from "../components/AppLayout.jsx"
 import { formatDate } from "../services/dateFormat.js"
 import { getAttendanceHistory } from "../services/attendanceService.js"
@@ -16,6 +17,7 @@ function AttendanceHistory() {
     const [requests, setRequests] = useState([])
     const pendingRequests = requests.filter((request) => request.status === "PENDING")
     const [version, setVersion] = useState(0)
+    useAutoRefresh(() => setVersion((current) => current + 1))
     const { state } = useLocation()
     const [newDecisions, setNewDecisions] = useState([])
     const userId = getCurrentUser()?.id
@@ -42,16 +44,11 @@ function AttendanceHistory() {
         }
 
         loadHistory()
-        const refresh = () => setVersion((current) => current + 1)
-        window.addEventListener("focus", refresh)
-        return () => {
-            cancelled = true
-            window.removeEventListener("focus", refresh)
-        }
+        return () => { cancelled = true }
     }, [version, userId])
 
     return (
-        <AppLayout>
+        <AppLayout readsDecisions>
             <div className="auth-card dashboard-card attendance-history-card">
                 <div className="attendance-history-heading">
                     <h1>Attendance history</h1>
@@ -113,17 +110,17 @@ function AttendanceHistory() {
 
                                     {group.sessions.map((session) => (
                                         <article className="attendance-entry" key={session.id}>
-                                            <p aria-label={`Check-in: ${formatTime(session.checkedInAt)}`}>
-                                                <span className="attendance-entry-label" aria-hidden="true">Check-in</span>
+                                            <p>
+                                                <span className="attendance-entry-label">Check-in</span>
                                                 <strong>{formatTime(session.checkedInAt)}</strong>
                                             </p>
-                                            <p aria-label={`Check-out: ${session.checkedOutAt ? formatTime(session.checkedOutAt) : "Not checked out"}`}>
-                                                <span className="attendance-entry-label" aria-hidden="true">Check-out</span>
-                                                <strong>{session.checkedOutAt ? formatTime(session.checkedOutAt) : "—"}</strong>
+                                            <p>
+                                                <span className="attendance-entry-label">Check-out</span>
+                                                <strong>{session.checkedOutAt ? formatTime(session.checkedOutAt) : "Still in"}</strong>
                                             </p>
-                                            <p aria-label={`Duration: ${session.checkedOutAt ? formatDuration(session) : "Not available"}`}>
-                                                <span className="attendance-entry-label" aria-hidden="true">Duration</span>
-                                                <strong>{session.checkedOutAt ? formatDuration(session) : "—"}</strong>
+                                            <p>
+                                                <span className="attendance-entry-label">Duration</span>
+                                                <strong>{session.checkedOutAt ? formatDuration(session) : "In progress"}</strong>
                                             </p>
                                             <div>
                                                 <span className="attendance-entry-label">Status</span>
@@ -163,7 +160,7 @@ function groupSessionsByDate(sessions) {
 }
 
 function formatTime(timestamp) {
-    return new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    return new Date(timestamp).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
 }
 
 function formatDuration(session) {

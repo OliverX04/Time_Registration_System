@@ -115,3 +115,30 @@ export async function checkAccountStatus() {
 
     return data.isEnabled
 }
+
+async function postRecovery(path, body) {
+    const response = await fetch(`${API_URL}/account/${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+    })
+    const data = await response.json()
+    if (!response.ok) {
+        const error = new Error(data.error || "Could not complete password recovery.")
+        error.status = response.status
+        throw error
+    }
+    return data
+}
+
+export function requestPasswordReset(email) {
+    return postRecovery("forgot-password", { email, origin: window.location.origin })
+}
+
+export function checkPasswordReset(token) {
+    return postRecovery("reset-password/check", { token })
+}
+
+export function resetPassword(token, newPassword) {
+    return postRecovery("reset-password", { token, newPassword })
+}

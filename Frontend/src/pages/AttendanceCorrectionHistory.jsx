@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react"
+import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import { Link } from "react-router-dom"
+import { unseenAttendanceDecisions } from "../services/attendanceDecisions.js"
+import { getCurrentUser } from "../services/authService.js"
 import AppLayout from "../components/AppLayout.jsx"
 import { formatDateTime } from "../services/dateFormat.js"
 import { CorrectionDetails } from "../components/AttendanceCorrectionRequests.jsx"
@@ -11,20 +14,27 @@ export default function AttendanceCorrectionHistory({ supervisor = false }) {
     const [requests, setRequests] = useState(null)
     const [error, setError] = useState("")
 
+    const [revision, setRevision] = useState(0)
+    useAutoRefresh(() => setRevision(value => value + 1))
+    const userId = getCurrentUser()?.id
+
     useEffect(() => {
         let active = true
         const load = supervisor ? getAttendanceCorrectionRequests(true) : getAttendanceHistory()
         load.then(
             ({ requests }) => {
-                if (active) setRequests(requests.filter((request) => request.status !== "PENDING"))
+                if (!active) return
+                setError("")
+                setRequests(requests.filter((request) => request.status !== "PENDING"))
+                if (!supervisor) unseenAttendanceDecisions(requests, userId, true)
             },
             (err) => { if (active) setError(err.message) }
         )
         return () => { active = false }
-    }, [supervisor])
+    }, [supervisor, userId, revision])
 
     return (
-        <AppLayout>
+        <AppLayout readsDecisions={!supervisor}>
             <div className="auth-card dashboard-card attendance-history-card">
                 <Link className="attendance-history-link" to={supervisor ? "/supervisor-dashboard/attendance" : "/intern-dashboard/attendance-history"}>
                     ← Back to {supervisor ? "Attendance" : "Attendance history"}
@@ -36,7 +46,7 @@ export default function AttendanceCorrectionHistory({ supervisor = false }) {
                 {requests?.map((request) => <article className="attendance-correction-form" key={request.id}>
                     {supervisor && <h2>{request.firstName} {request.lastName} ({request.email})</h2>}
                     <strong>{request.status === "APPROVED" ? "Approved" : "Rejected"}</strong>
-                    {supervisor && request.reviewedAt && <p>Reviewed {formatDateTime(request.reviewedAt)}</p>}
+                    {request.reviewedAt && <p>Reviewed {formatDateTime(request.reviewedAt, false)}</p>}
                     <CorrectionDetails request={request} />
                 </article>)}
             </div>

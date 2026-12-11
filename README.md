@@ -6,6 +6,16 @@ VIA internship time registration project. The frontend uses React and Vite. The 
 
 For the Windows demo, extract the ZIP, open [START-HERE.html](START-HERE.html) in a browser and follow the instructions for `Setup.cmd`. The manual steps below cover development and custom settings.
 
+### Email on Windows
+
+On first setup, select Off (default), Mailpit, Gmail or custom SMTP. To change the sender later, disable scheduled reports in **Attendance reports**, stop the server, run `Configure email.cmd` and restart with `Start application.cmd`. An enabled schedule can send to every enabled Supervisor on startup.
+
+For Gmail, enable 2-Step Verification and generate a separate [App Password](https://myaccount.google.com/apppasswords). Keep your normal Google password unchanged. Setup verifies SMTP login without sending mail. To check delivery, open **Attendance reports → Recipients, delivery and test email**, use **Send test email** and check the signed-in Supervisor’s inbox. For a personal test, use a fresh local installation with only your own test account. Revoke the temporary App Password afterwards.
+
+SMTP credentials are stored locally in `Backend/.env`. Keep this file private. Distribute a clean source archive and never zip an installed copy.
+
+### Manual setup
+
 Tested with Node.js 24.13.0 and npm 11.6.2 on Windows x64. Install Node.js first, then open PowerShell in the repository folder.
 
 ### 1. Prepare the backend
@@ -43,7 +53,9 @@ npm.cmd start
 
 Open `http://localhost:3100` on the host PC. Node.js serves both the website and its API. Leave `VITE_API_URL` unset for this build so the browser uses the same address for both. Set `PORT` in `Backend/.env` if the server needs a different port.
 
-To test from another device on the school network, open the PC’s network address and port, for example `http://<host-ip>:3100`. Use the shared address when creating Supervisor invitation links for another device.
+For another device, choose network access during setup. On the host PC, sign in and use **Supervisor home → Copy link**. If several networks appear, choose the one shared with the Interns. Supervisor invitations have separate private links. Test from a second device. The Windows launcher keeps the host browser on the local address.
+
+To change access later, stop the server, run `Configure network.cmd` and restart. N binds to loopback. Y listens on all IPv4 interfaces, subject to the firewall. Both allow outgoing email. Use test data over HTTP. Arrange HTTPS and a stable address with school IT before using real records.
 
 For local development, start the backend with `npm.cmd start` in `Backend`, then run `npm.cmd run dev` in `Frontend` in another terminal. Open the URL printed by Vite. Its default API address is `http://127.0.0.1:3100`. If you change the development API address or port, set `VITE_API_URL` before starting Vite.
 
@@ -68,9 +80,21 @@ npm.cmd run build
 
 Public registration has four fields: first name, last name, email and password. Names are trimmed. Email addresses are trimmed and stored in lowercase, so capital letters or surrounding spaces cannot create duplicate accounts. The existing database student-number column is not collected by this form.
 
-Validation runs in the browser for quick feedback and on the server for enforcement. Any non-empty password is accepted for now, including short passwords. Passwords are not trimmed. Registration and first-Supervisor setup store salted bcrypt hashes with a cost of 10; login compares the entered password against that hash. Bcrypt considers only the first 72 bytes of a password. Password strength rules and a possible move to Argon2 are separate tasks.
+Validation runs in the browser for quick feedback and on the server for enforcement. New passwords can be short but must contain a non-space character and fit within 72 UTF-8 bytes. Both registration forms ask for confirmation. Passwords are not trimmed. Registration and first-Supervisor setup store salted bcrypt hashes with a cost of 10; login compares the entered password against that hash. Bcrypt considers only the first 72 bytes of a password. Password strength rules and a possible move to Argon2 are separate tasks.
 
-Public registration creates an Intern account that can sign in once a Supervisor activates the internship. To add another Supervisor, open **Invite Supervisor** and share the setup link privately with the recipient. The link works once and expires after 24 hours. The recipient chooses their own password.
+After registration the Intern sees a message explaining that a Supervisor must activate their internship. The red count beside **Interns** opens the waiting list. Activating an internship enables login and sends one email when mail is configured. If delivery fails, the account stays active and the Supervisor sees a reminder to contact the Intern. Ending an internship closes access and cancels existing sessions and password reset links.
+
+The **Attendance** badge counts corrections awaiting review. Interns see new decisions beside **Attendance history**. Read status is stored in the current browser. On small screens the closed menu shows the combined count. Visible pages refresh these counts every 30 seconds and when returning to the tab.
+
+To add another Supervisor, open **Invite Supervisor**, check the recipient and address, then send the invitation. Mailpit captures test invitations locally. If the invitation does not arrive, expand the help below the confirmation to copy the same private link. When email is disabled or fails, the link appears immediately. A valid invitation reserves the address against Intern registration. Creating another invitation for the same email replaces the previous one. The link works once and expires after 24 hours. The recipient chooses their own password.
+
+## Daily use
+
+- Intern Home shows completed attendance and task time separately. Select **Record time** beside a recent task to go straight to its time fields.
+- Task notes are visible to Supervisors. They save after a short pause. Wait for **Saved** or use **Retry** if saving fails. Entering times shows a duration preview. Submit the entry when the times are correct.
+- Statistics update when you change a date, filter or grouping. Project and task filters affect task hours only.
+- A Supervisor can explain a rejected attendance request. The Intern can read the reason in their reviewed requests.
+- Report and backup schedules still need confirmation. Before upgrading, keep a separate database backup and follow **Keep your records when updating** in `START-HERE.html`.
 
 ## Project management
 
@@ -81,6 +105,12 @@ Archiving sets `archived_at`. It removes the project from the default active lis
 Project-management requests check the user's current account and role in the database, as well as their JWT. An old Supervisor token does not give project-management access after that account is disabled, deleted or demoted.
 
 On **Interns**, a Supervisor can add several active projects to the same Intern. Select a project and choose **Add project**. To end one membership, use **End** beside that project and confirm. This closes the Intern's task assignments in that project and preserves their recorded hours. Their other memberships stay active. On Intern Home, each project links to its assigned tasks. Interns with several projects can also switch between them on **Tasks**.
+
+When outgoing mail is configured, both roles can use **Forgot password?** on the login page. Enabled accounts receive a private link valid once for 30 minutes. A replacement cancels the previous link. Wait at least one minute between requests. The page gives the same reply for unknown and disabled accounts. If no message arrives, check spam and ask the host to check outgoing mail. There is no public copy option for resets.
+
+Changing or resetting a password signs that account out on every device. Other users stay signed in. Restoring a database cancels all sessions and outstanding account links.
+
+For a permanent installation, set `APP_BASE_URL` in `Backend/.env` to the approved HTTPS address (scheme and host, optionally a port), then restart. Without it, email links use the shared network address when sharing is on. With sharing off, Gmail, other SMTP providers and Mailpit still work. Open those links on the host PC only. After changing the address, issue fresh links. Do not use HTTP for real account credentials.
 
 ### Project API
 

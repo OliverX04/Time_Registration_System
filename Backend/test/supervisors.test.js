@@ -1,3 +1,4 @@
+import nodemailer from "nodemailer"
 
 import test, { before, after } from "node:test"
 import assert from "node:assert/strict"
@@ -19,6 +20,8 @@ let supervisorToken
 let internToken
 
 before(async () => {
+    process.env.MAIL_MODE = "off"
+    process.env.APP_BASE_URL = ""
     process.env.DATABASE_PATH = databasePath
     process.env.JWT_SECRET = "supervisor-tests-only-secret"
 
@@ -175,14 +178,87 @@ test("reissuing an invitation replaces the old link and expired links cannot be 
     assert.equal(db.prepare("SELECT id FROM user_account WHERE email = ?").get(details.email), undefined)
 })
 
-test("accepting an invitation preserves an existing Intern account with the same email", async () => {
+test("a live invitation reserves its email until it expires", async () => {
     const details = registration("later-intern@example.com")
     const issued = await request(invitationRoute, details, supervisorToken)
     assert.equal(issued.response.status, 201)
+    assert.equal((await request("/signup", { ...details, password })).response.status, 409)
+    const token = issued.body.token
+    assert.equal((await request(invitationRoute + "/accept", { token, password: "   " })).response.status, 400)
+    assert.equal((await request(invitationRoute + "/check", { token })).response.status, 200)
+    db.prepare("UPDATE supervisor_invitation SET expires_at = ? WHERE email = ?").run("2000-01-01T00:00:00.000Z", details.email)
     assert.equal((await request("/signup", { ...details, password })).response.status, 201)
-    const result = await request(`${invitationRoute}/accept`, { token: issued.body.token, password })
-    assert.equal(result.response.status, 409)
+    assert.equal((await request(invitationRoute + "/accept", { token, password })).response.status, 410)
     assert.equal(db.prepare("SELECT role FROM user_account WHERE email = ?").pluck().get(details.email), "INTERN")
+})
+
+test("only a Supervisor can see whether this installation is local", async () => {
+    const url = baseUrl + "/supervisors/network-links"
+    assert.equal((await fetch(url)).status, 401)
+    assert.equal((await fetch(url, { headers: { Authorization: internToken } })).status, 403)
+    const response = await fetch(url, { headers: { Authorization: supervisorToken } })
+    assert.equal(response.status, 200)
+    assert.deepEqual(await response.json(), { localOnly: true, links: [] })
+})
+
+test("invitations use the server address and keep the same private link if sending fails", async t => {
+    process.env.MAIL_MODE = "mailpit"
+    t.after(() => { process.env.MAIL_MODE = "off" })
+    const messages = []
+    t.mock.method(nodemailer, "createTransport", () => ({
+        async sendMail(message) {
+            if (messages.length) throw new Error("Mail unavailable")
+            messages.push(message)
+        }
+    }))
+    const issue = (email, options = {}) => request(invitationRoute, { ...registration(email), ...options }, supervisorToken)
+    const sent = await issue("sent@example.test")
+    assert.equal(sent.body.delivery, "mailpit")
+    assert.equal(messages[0].to.address, sent.body.email)
+    assert.ok(messages[0].text.includes(baseUrl + "/accept-invitation#" + sent.body.token))
+
+    const failed = await issue("fallback@example.test")
+    assert.equal(failed.body.delivery, "failed")
+    assert.equal((await request(invitationRoute + "/check", { token: failed.body.token })).response.status, 200)
+    const manual = await issue("manual@example.test", { sendEmail: false })
+    assert.equal(manual.body.delivery, "manual")
+    const unknown = await issue("other@example.test", { origin: "https://unrelated.example" })
+    assert.equal(unknown.body.delivery, "unavailable")
+    assert.equal(unknown.body.origin, null)
+    assert.equal(messages.length, 1)
+})
+
+test("SMTP sends invitations and reset links when only this PC can open the app", async t => {
+    Object.assign(process.env, {
+        MAIL_MODE: "smtp", SMTP_HOST: "smtp.example.test", SMTP_PORT: "587",
+        SMTP_USER: "test", SMTP_PASS: "test", SMTP_FROM: "sender@example.test"
+    })
+    t.after(() => { process.env.MAIL_MODE = "off" })
+    const messages = []
+    t.mock.method(nodemailer, "createTransport", () => ({
+        async sendMail(message) { messages.push(message) }
+    }))
+
+    const options = await fetch(baseUrl + "/supervisors/invitation-options", {
+        headers: { Authorization: supervisorToken }
+    }).then(response => response.json())
+    assert.equal(options.mode, "smtp")
+    assert.equal(options.origins[0].url, baseUrl)
+
+    const invite = await request(invitationRoute, registration("local@example.test"), supervisorToken)
+    assert.equal(invite.body.delivery, "sent")
+    assert.ok(messages[0].text.includes(baseUrl + "/accept-invitation#" + invite.body.token))
+
+    const reset = await request("/account/forgot-password", {
+        email: "existing@example.com", origin: "https://untrusted.example"
+    })
+    assert.equal(reset.response.status, 200)
+    assert.match(reset.body.message, /PC running Time Registration/)
+    assert.ok(messages[1].text.includes(baseUrl + "/reset-password#"))
+    for (const message of messages) {
+        assert.match(message.text, /only on the PC running Time Registration/)
+        assert.doesNotMatch(message.text, /untrusted.example/)
+    }
 })
 
 test("disabled Supervisors cannot register another Supervisor", async () => {

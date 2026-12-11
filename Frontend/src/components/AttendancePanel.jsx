@@ -3,7 +3,7 @@ import { checkIn, checkOut, getAttendanceStatus } from "../services/attendanceSe
 import { formatDate } from "../services/dateFormat.js"
 import "../styles/attendance.css"
 
-function AttendancePanel() {
+function AttendancePanel({ onChange }) {
     const [session, setSession] = useState(null)
     const [isLoading, setIsLoading] = useState(true)
     const [isBusy, setIsBusy] = useState(false)
@@ -77,6 +77,7 @@ function AttendancePanel() {
             setSession(result.session.checkedOutAt ? null : result.session)
             setIsStatusKnown(true)
             setIsLoading(false)
+            onChange?.()
             setSuccess(result.session.checkedOutAt ? "Checked out." : "Checked in.")
         } catch (err) {
             if (requestId !== statusRequest.current) return
@@ -122,7 +123,7 @@ function AttendancePanel() {
 
 function formatTime(timestamp) {
     const date = new Date(timestamp)
-    const time = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    const time = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
     return date.toDateString() === new Date().toDateString() ? time : `${formatDate(date)}, ${time}`
 }
 

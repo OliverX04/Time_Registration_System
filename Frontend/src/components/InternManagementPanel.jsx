@@ -2,12 +2,13 @@ import PresenceSchedule from "./PresenceSchedule.jsx"
 import "../styles/internManagement.css"
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react"
-import { Link, useSearchParams } from "react-router-dom"
+import { Link, useLocation, useSearchParams } from "react-router-dom"
 import useAutoRefresh from "../hooks/useAutoRefresh.js"
 import DateInput from "./DateInput.jsx"
 import { formatDate } from "../services/dateFormat.js"
 import {
     getInterns,
+    supervisorCountsChanged,
     activateIntern,
     deactivateIntern,
     updateProjectAssignment
@@ -22,6 +23,14 @@ function InternManagementPanel() {
     const [busy, setBusy] = useState(false)
     const [projects, setProjects] = useState([])
     const [message, setMessage] = useState("")
+    const feedback = useRef(null)
+    const showResult = useRef(false)
+    useEffect(() => {
+        if (message && showResult.current) {
+            feedback.current?.focus()
+            showResult.current = false
+        }
+    }, [message])
     const [search, setSearch] = useState("")
     const [filters, setFilters] = useSearchParams()
     const requestedStatus = filters.get("status")
@@ -37,6 +46,15 @@ function InternManagementPanel() {
     const [activationCandidate, setActivationCandidate] = useState(null)
     const [activationStartDate, setActivationStartDate] = useState("")
     const [activationError, setActivationError] = useState("")
+
+    // Opening the badge on this same page must also clear any local search and pagination.
+    const location = useLocation()
+    const [lastBadgeVisit, setLastBadgeVisit] = useState(null)
+    if (location.state?.showAwaiting && location.key !== lastBadgeVisit) {
+        setLastBadgeVisit(location.key)
+        setSearch("")
+        setPage(1)
+    }
 
     const filteredInterns = useMemo(() => {
         const normalizedSearch = search.trim().toLocaleLowerCase()
@@ -127,9 +145,11 @@ function InternManagementPanel() {
         setBusy(true)
         setActivationError("")
         try {
-            await activateIntern(activationCandidate.id, activationStartDate)
+            const { notification } = await activateIntern(activationCandidate.id, activationStartDate)
+            window.dispatchEvent(new Event(supervisorCountsChanged))
+            showResult.current = true
             setActivationCandidate(null)
-            setMessage(`${activationCandidate.firstName} ${activationCandidate.lastName} was activated.`)
+            setMessage(`${activationCandidate.firstName} ${activationCandidate.lastName} was activated. ${notification ?? ""}`)
         } catch (err) {
             setActivationError(err.fieldErrors?.startDate || err.message)
         } finally {
@@ -153,6 +173,8 @@ function InternManagementPanel() {
 
         try {
             await deactivateIntern(deactivationCandidate.id, deactivationOutcome)
+            window.dispatchEvent(new Event(supervisorCountsChanged))
+            showResult.current = true
             setMessage(`Internship ended for ${deactivationCandidate.firstName} ${deactivationCandidate.lastName}.`)
             setDeactivationCandidate(null)
         } catch (err) {
@@ -215,7 +237,7 @@ function InternManagementPanel() {
                     {error}
                 </p>
             )}
-            {message && <p role="status">{message}</p>}
+            {message && <p ref={feedback} tabIndex={-1} className="success-message" role="status">{message}</p>}
 
 
 
@@ -230,17 +252,13 @@ function InternManagementPanel() {
             />}
 
             {deactivationCandidate && (
-                <div className="intern-dialog-backdrop">
-                    <form
-                        className="intern-deactivation-dialog"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="intern-deactivation-title"
-                        onSubmit={confirmDeactivate}
-                    >
-                        <h3 id="intern-deactivation-title">
+                <InternDialog titleId="intern-deactivation-title" busy={busy}
+                    onCancel={() => { setDeactivationCandidate(null); setError("") }}>
+                    <form onSubmit={confirmDeactivate}>
+                        <h2 id="intern-deactivation-title">
                             End the internship for {deactivationCandidate.firstName} {deactivationCandidate.lastName}?
-                        </h3>
+                        </h2>
+                        <p>{deactivationCandidate.email}</p>
                         {deactivationCandidate.currentProjects.length > 0 && (
                             <p>This closes the Intern’s project and task assignments in <strong>{deactivationCandidate.currentProjects.map((project) => project.name).join(", ")}</strong>.</p>
                         )}
@@ -261,7 +279,7 @@ function InternManagementPanel() {
                                 type="button"
                                 className="intern-dialog-cancel"
                                 disabled={busy}
-                                onClick={() => setDeactivationCandidate(null)}
+                                onClick={() => { setDeactivationCandidate(null); setError("") }}
                             >
                                 Cancel
                             </button>
@@ -270,7 +288,7 @@ function InternManagementPanel() {
                             </button>
                         </div>
                     </form>
-                </div>
+                </InternDialog>
             )}
 
             {loading && <p role="status">Loading Interns…</p>}
@@ -400,18 +418,34 @@ function InternProjects({ intern, projects, busy, onChange }) {
     )
 }
 
-function ActivationDialog({ intern, startDate, setStartDate, busy, error, onSubmit, onCancel }) {
+function InternDialog({ titleId, busy, onCancel, children }) {
     const dialog = useRef(null)
 
     useEffect(() => {
-        dialog.current.showModal()
+        const element = dialog.current
+        const trigger = document.activeElement
+        element.showModal()
+        element.querySelector(".intern-dialog-cancel")?.focus()
+        return () => {
+            element.close()
+            trigger?.focus()
+        }
     }, [])
 
     return (
-        <dialog className="intern-activation-dialog" ref={dialog} aria-labelledby="intern-activation-title"
+        <dialog className="intern-dialog" ref={dialog} aria-labelledby={titleId}
             onCancel={(event) => { event.preventDefault(); if (!busy) onCancel() }}>
+            {children}
+        </dialog>
+    )
+}
+
+function ActivationDialog({ intern, startDate, setStartDate, busy, error, onSubmit, onCancel }) {
+    return (
+        <InternDialog titleId="intern-activation-title" busy={busy} onCancel={onCancel}>
             <form onSubmit={onSubmit}>
-                <h3 id="intern-activation-title">Activate {intern.firstName} {intern.lastName}?</h3>
+                <h2 id="intern-activation-title">Activate {intern.firstName} {intern.lastName}?</h2>
+                <p>{intern.email}</p>
                 <p>Choose the first day of their internship.</p>
                 <label htmlFor="intern-activation-start">Internship start date</label>
                 <DateInput id="intern-activation-start" value={startDate} max={todayDate()} required disabled={busy}
@@ -426,7 +460,7 @@ function ActivationDialog({ intern, startDate, setStartDate, busy, error, onSubm
                     </button>
                 </div>
             </form>
-        </dialog>
+        </InternDialog>
     )
 }
 

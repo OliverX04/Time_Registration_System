@@ -11,7 +11,7 @@
 }
 
 .form-group .time-picker select[aria-invalid="true"] {
-    border-color: #b91c1c;
+    border-color: var(--danger);
 }
 
 .date-time-picker {

@@ -19,6 +19,14 @@ CREATE TABLE IF NOT EXISTS user_account (
     working_days TEXT NOT NULL DEFAULT '[1,2,3,4,5]'
 );
 
+CREATE TABLE IF NOT EXISTS account_security (
+    user_id TEXT PRIMARY KEY REFERENCES user_account(id) ON DELETE CASCADE,
+    session_version INTEGER NOT NULL DEFAULT 0,
+    reset_hash TEXT UNIQUE,
+    expires_at TEXT,
+    requested_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS supervisor_invitation (
     id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
     issued_by_user_id TEXT NOT NULL REFERENCES user_account(id),
@@ -142,6 +150,11 @@ CREATE TABLE IF NOT EXISTS attendance_correction_request (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     reviewed_at TEXT,
     reviewed_by TEXT REFERENCES user_account(id)
+);
+
+CREATE TABLE IF NOT EXISTS attendance_rejection (
+    request_id TEXT PRIMARY KEY NOT NULL REFERENCES attendance_correction_request(id) ON DELETE CASCADE,
+    reason TEXT NOT NULL CHECK (length(reason) BETWEEN 1 AND 300)
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS one_pending_correction_per_session

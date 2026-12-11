@@ -149,15 +149,24 @@ export function loadDatabaseFile(contents) {
 
 function readSchema(connection) {
     return connection.prepare(`
-        SELECT type, name, replace(sql, char(13), '') AS sql FROM sqlite_schema ORDER BY type, name
+        SELECT type, name, tbl_name, replace(sql, char(13), '') AS sql FROM sqlite_schema ORDER BY type, name
     `).all()
 }
 
 function validateUploadedDatabase(backup) {
     const expected = openDatabase(":memory:")
     try {
-        const schema = JSON.stringify(readSchema(backup))
-        if (schema !== JSON.stringify(readSchema(expected)) && schema !== JSON.stringify(readSchema(db))) {
+        const uploaded = readSchema(backup)
+        const schema = JSON.stringify(uploaded)
+        // Opening an older copy creates these additive tables. If present, their schema must match.
+        const missing = ["account_security", "attendance_rejection"].filter(
+            table => !uploaded.some(row => row.tbl_name === table)
+        )
+        function matches(connection) {
+            const rows = readSchema(connection)
+            return schema === JSON.stringify(rows.filter(row => !missing.includes(row.tbl_name)))
+        }
+        if (!matches(expected) && !matches(db)) {
             throw new InvalidDatabaseFile("Choose a backup compatible with this version of Time Registration System.")
         }
         if (!hasEnabledSupervisor(backup)) {
@@ -189,6 +198,7 @@ function restoreDatabaseFile(source, uploaded = false) {
             }
             restored.prepare("INSERT OR REPLACE INTO session_revision (singleton, value) VALUES (1, ?)").run(randomUUID())
             restored.prepare("DELETE FROM supervisor_invitation WHERE used_at IS NULL").run()
+            restored.prepare("DELETE FROM account_security").run()
             // Restoring an earlier snapshot cannot undo mail already submitted today.
             const today = copenhagenDate(new Date())
             for (const row of db.prepare("SELECT * FROM report_delivery WHERE report_date = ?").all(today)) {

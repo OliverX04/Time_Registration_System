@@ -1,8 +1,10 @@
+import useRecoveryStatus from "../hooks/useRecoveryStatus.js"
 import { useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { loginUser } from "../services/authService.js"
 
 function Login() {
+    const recovery = useRecoveryStatus()
     const { state } = useLocation()
     const [email, setEmail] = useState(state?.registeredEmail || "")
     const [password, setPassword] = useState("")
@@ -35,10 +37,12 @@ function Login() {
     }
 
     return (
-        <div className="auth-page">
+        <main className="auth-page">
             <div className="auth-card">
                 <h1>Time registration</h1>
                 <p className="auth-subtitle">Log in with your email and password.</p>
+
+                {state?.sessionEnded && <p role="status">Your session ended. Sign in again to continue.</p>}
 
                 {state?.registeredEmail === email && (
                     <p className="success-message" role="status">
@@ -111,13 +115,19 @@ function Login() {
                 </form>
 
                 <p className="auth-switch">
+                    {recovery?.available === false
+                        ? "Forgot your password? Ask a Supervisor to enable email recovery."
+                        : <Link to="/forgot-password" state={{ email }}>Forgot password?</Link>}
+                </p>
+
+                <p className="auth-switch">
                     Don't have an account?{" "}
                     <Link to="/register">
                         Create an Intern account
                     </Link>
                 </p>
             </div>
-        </div>
+        </main>
     )
 }
 

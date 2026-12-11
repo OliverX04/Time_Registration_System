@@ -1,10 +1,14 @@
+import { accountOrigins, configuredOrigin, selectOrigin } from "../services/accountLinks.js"
+import { sendInvitation } from "../services/emailService.js"
+import { mailSettings } from "../services/mailTransport.js"
+import { getNetworkLinks } from "../services/networkLinks.js"
 import { createHash, randomBytes } from "node:crypto"
 import express from "express"
 import db from "../database/db.js"
 import { trackDatabaseWork } from "../database/pendingWork.js"
 import { requireAuth } from "../security/requireAuth.js"
 import { hashPassword } from "../security/password.js"
-import { validateAccountDetails } from "../validation/accounts.js"
+import { validateAccountDetails, validPassword } from "../validation/accounts.js"
 
 export const supervisorsRouter = express.Router()
 const invitationLifetime = 24 * 60 * 60 * 1000
@@ -28,13 +32,39 @@ function pendingInvitation(hash) {
     `).get(hash, new Date().toISOString())
 }
 
-supervisorsRouter.post("/invitations", requireAuth, (req, res) => {
-    if (typeof req.user?.id !== "string") return res.status(401).json({ error: "Unauthorized" })
-    const issuer = db.prepare("SELECT 1 FROM user_account WHERE id = ? AND role = 'SUPERVISOR' AND is_enabled = 1").get(req.user.id)
-    if (!issuer) return res.status(403).json({ error: "Only enabled Supervisors can invite another Supervisor." })
+function requireSupervisor(req, res, next) {
+    res.set("Cache-Control", "no-store")
+    const supervisor = db.prepare("SELECT 1 FROM user_account WHERE id = ? AND role = 'SUPERVISOR' AND is_enabled = 1").get(req.user.id)
+    if (!supervisor) return res.status(403).json({ error: "Supervisor access required." })
+    next()
+}
 
+supervisorsRouter.get("/network-links", requireAuth, requireSupervisor, async (req, res) => {
+    const configured = configuredOrigin()
+    if (configured) return res.json({ localOnly: false, links: [{ name: "Application", url: configured + "/login" }] })
+
+    // Only the host needs adapter discovery. Other devices already have a working address.
+    if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)) {
+        return res.json({ links: [], localOnly: false })
+    }
+    const { address, port } = req.socket.server.address()
+    const localOnly = ["127.0.0.1", "::1"].includes(address)
+    res.json({ localOnly, links: localOnly ? [] : await getNetworkLinks(address, port) })
+})
+
+supervisorsRouter.get("/invitation-options", requireAuth, requireSupervisor, async (req, res) => {
+    const { mode, options } = mailSettings()
+    const origins = await accountOrigins(req.socket.server)
+    res.json({ mode: options ? mode : "off", origins })
+})
+
+supervisorsRouter.post("/invitations", requireAuth, requireSupervisor, trackDatabaseWork(async (req, res) => {
     const { values, fieldErrors } = validateAccountDetails(req.body)
     if (Object.keys(fieldErrors).length) return res.status(400).json({ error: "Check the highlighted fields.", fieldErrors })
+    const { mode, options } = mailSettings()
+    const automatic = req.body.sendEmail !== false && Boolean(options)
+    const origins = automatic || req.body.origin ? await accountOrigins(req.socket.server) : []
+    const origin = selectOrigin(origins, req.body.origin)
     if (db.prepare("SELECT 1 FROM user_account WHERE email = ?").get(values.email)) {
         return res.status(409).json({ ...existingAccount, fieldErrors: { email: existingAccount.error } })
     }
@@ -48,8 +78,18 @@ supervisorsRouter.post("/invitations", requireAuth, (req, res) => {
             first_name = excluded.first_name, last_name = excluded.last_name, token_hash = excluded.token_hash,
             expires_at = excluded.expires_at, used_at = NULL
     `).run(req.user.id, values.firstName, values.lastName, values.email, tokenHash(token), expiresAt)
-    res.set("Cache-Control", "no-store").status(201).json({ email: values.email, token, expiresAt })
-})
+    // The invitation remains usable even if the mail provider is unavailable.
+    let delivery = automatic ? "unavailable" : "manual"
+    if (automatic && origin) {
+        try {
+            await sendInvitation(values.email, origin, token)
+            delivery = mode === "mailpit" ? "mailpit" : "sent"
+        } catch {
+            delivery = "failed"
+        }
+    }
+    res.status(201).json({ email: values.email, token, expiresAt, delivery, origin })
+}))
 
 supervisorsRouter.post("/invitations/check", (req, res) => {
     res.set("Cache-Control", "no-store")
@@ -67,8 +107,8 @@ supervisorsRouter.post("/invitations/accept", trackDatabaseWork(async (req, res)
     const { token, password } = req.body ?? {}
     const hash = hashFromLink(token)
     if (!hash || !pendingInvitation(hash)) return res.status(410).json(unavailable)
-    if (typeof password !== "string" || !password.length || Buffer.byteLength(password, "utf8") > 72) {
-        return res.status(400).json({ error: "Enter a password of up to 72 UTF-8 bytes." })
+    if (!validPassword(password)) {
+        return res.status(400).json({ error: "Enter a non-blank password of at most 72 UTF-8 bytes." })
     }
 
     const passwordHash = await hashPassword(password)

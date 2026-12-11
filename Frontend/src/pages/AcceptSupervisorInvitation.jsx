@@ -41,7 +41,13 @@ function InvitationForm({ token }) {
     async function handleSubmit(event) {
         event.preventDefault()
         if (busy) return
-        const password = new FormData(event.currentTarget).get("password")
+        const form = new FormData(event.currentTarget)
+        const password = form.get("password")
+        if (password !== form.get("confirmPassword")) {
+            setError("The passwords do not match.")
+            event.currentTarget.elements.confirmPassword.focus()
+            return
+        }
         setBusy(true)
         setError("")
         try {
@@ -71,7 +77,12 @@ function InvitationForm({ token }) {
             <p>Invitation for <strong>{emailHint}</strong></p>
             <div className="form-group">
                 <label htmlFor="invitation-password">Choose a password</label>
-                <input id="invitation-password" type="password" name="password" autoComplete="new-password" required />
+                <input id="invitation-password" type="password" name="password" autoComplete="new-password" required disabled={busy} />
+            </div>
+            <div className="form-group">
+                <label htmlFor="confirm-password">Confirm password</label>
+                <input id="confirm-password" type="password" name="confirmPassword" autoComplete="new-password"
+                    required disabled={busy} />
             </div>
             {error && <p className="error-message" role="alert">{error}</p>}
             <button className="auth-button" type="submit" disabled={busy}>

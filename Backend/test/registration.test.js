@@ -111,8 +111,10 @@ test("enabled users can change only their own password with the current password
     const legacy = db.prepare("SELECT password_hash FROM user_account WHERE id = ?").get("legacy-intern")
     assert.equal(await comparePassword("oldpass", legacy.password_hash), true)
 
+    assert.equal((await change({ currentPassword: newPassword })).status, 401)
+    const fresh = await request("/login", { email, password: newPassword })
     db.prepare("UPDATE user_account SET is_enabled = 0 WHERE email = ?").run(email)
-    assert.equal((await change({ currentPassword: newPassword, newPassword: password })).status, 403)
+    assert.equal((await change({ currentPassword: newPassword, newPassword: password }, fresh.response.headers.get("Authorization"))).status, 403)
 })
 
 test("email case and whitespace variants cannot create another account", async () => {
@@ -139,6 +141,7 @@ test("invalid names, emails, passwords and body types receive field errors", asy
         ["lastName", null], ["lastName", {}], ["lastName", "a".repeat(101)],
         ["email", 42], ["email", "wrong"], ["email", "a b@example.com"],
         ["email", `${"a".repeat(243)}@example.com`],
+        ["password", "   "], ["password", "x".repeat(73)], ["password", "\u00e9".repeat(37)],
         ["password", 123], ["password", ""], ["password", null], ["password", {}]
     ]
     const countBefore = db.prepare("SELECT COUNT(*) AS count FROM user_account").get().count
@@ -157,8 +160,8 @@ test("invalid names, emails, passwords and body types receive field errors", asy
     assert.equal(db.prepare("SELECT COUNT(*) AS count FROM user_account").get().count, countBefore)
 })
 
-test("registration accepts nonempty passwords without strength rules and hashes them", async () => {
-    const passwords = [" spaced-password ", "a", "123", " ", "é".repeat(37), "😀".repeat(19), "a".repeat(73)]
+test("registration accepts simple passwords without strength rules and hashes them", async () => {
+    const passwords = [" spaced-password ", "a", "123", "\u00e9".repeat(36)]
 
     for (const [index, value] of passwords.entries()) {
         const email = `password-${index}@example.com`

@@ -4,7 +4,7 @@ import CorrectionTimes from "./CorrectionTimes.jsx"
 import { readCorrectionTime } from "../services/correctionTimes.js"
 import { formatDate } from "../services/dateFormat.js"
 
-export default function AttendanceRequestForm({ session, internships, busy, setBusy, onCancel, onSubmitted }) {
+export default function AttendanceRequestForm({ session, internships, busy, setBusy, onEdit, onCancel, onSubmitted }) {
     const [error, setError] = useState("")
     const isMounted = useRef(false)
 
@@ -39,7 +39,7 @@ export default function AttendanceRequestForm({ session, internships, busy, setB
     }
 
     return (
-        <form className="attendance-correction-form" onSubmit={submit}>
+        <form className="attendance-correction-form" onSubmit={submit} onChange={onEdit}>
             <p>Times use your local time zone.</p>
             {!session && <label className="form-group">
                 Internship

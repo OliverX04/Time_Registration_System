@@ -196,6 +196,7 @@ test("an Intern sees only their active task assignments", async () => {
     assert.equal(result.body.assignments[0].taskTitle, "Task A")
     assert.equal(result.body.assignments[0].internNote, "")
     assert.equal(result.body.assignments[0].canLeave, false)
+    assert.equal(result.body.assignments[0].lastWorkedAt, null)
 })
 
 test("task history returns task totals and entries to project Interns and Supervisors", async () => {
@@ -207,6 +208,9 @@ test("task history returns task totals and entries to project Interns and Superv
         INSERT INTO task_time_entry (id, task_assignment_id, started_at, ended_at)
         VALUES (?, ?, ?, ?)
     `).run("history-entry-other", "other-assignment", "2026-10-12T10:00:00.000Z", "2026-10-12T10:45:00.000Z")
+
+    const active = await request("GET", "/task-time/assignments")
+    assert.equal(active.body.assignments[0].lastWorkedAt, "2026-10-12T09:30:00.000Z")
 
     const internHistory = await request("GET", "/task-time/tasks/task-a/history")
     assert.equal(internHistory.status, 200)

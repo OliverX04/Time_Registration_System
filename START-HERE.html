@@ -13,8 +13,12 @@
   pre { white-space: pre-wrap; background: #eef3f6; padding: .7em }
   @page { size: A4; margin: 18mm }
   @media print {
-    body { margin: 0; padding: 0; max-width: none; font-size: 11pt }
-    section { break-before: page }
+    body { margin: 0; padding: 0; max-width: none; font-size: 10.5pt; line-height: 1.35 }
+    section:first-of-type { break-before: page }
+    h2 { break-after: avoid }
+    p, li { break-inside: avoid }
+    h2 { margin-top: 1em }
+    p, li { margin: .4em 0 }
   }
 </style>
 <h1>Time Registration System</h1>
@@ -29,38 +33,79 @@
 <h2>2. Run setup once</h2>
 <ol>
   <li>Double-click <b>Setup.cmd</b>. Allow a few minutes for the downloads. Setup installs the project libraries, builds the website and prepares the SQLite database.</li>
-  <li>For network access, choose <b>Y</b> if friends will connect or <b>N</b> for this PC only.</li>
-  <li>For Mailpit, choose <b>Y</b> to demonstrate email using a local inbox (see below), or <b>N</b> to leave email off.</li>
+  <li>Choose <b>N</b> for this PC only or <b>Y</b> for access from other devices. Both allow outgoing Gmail. Y listens on all available IPv4 interfaces, subject to the firewall. Use HTTPS and an approved stable address before collecting real records.</li>
+  <li>Choose an email option. <b>1</b> leaves email off (default), <b>2</b> uses the local Mailpit inbox, <b>3</b> uses Gmail and <b>4</b> uses another SMTP provider. For a private Gmail test, read <a href="#gmail">Test Gmail privately</a> before you start.</li>
   <li>Enter the first Supervisor’s name, email and password. Nothing appears while you type the password. Press Enter and type it again to confirm. Keep the server window open when the browser launches. Sign in with the details you just entered.</li>
 </ol>
-<p>Setup keeps an existing <code>Backend\.env</code> and an existing Supervisor account, so you may skip some prompts on later runs.</p>
+<p>Setup keeps an existing <code>Backend\.env</code> and an existing Supervisor account, so some prompts are skipped on later runs. Use <b>Configure email.cmd</b> to change the sender later.</p>
+
+<p>Open <code>setup.log</code> beside <b>Setup.cmd</b> to review installation warnings and build output. Each installation replaces this file. Account and email prompts are excluded. Check the log for local paths before sharing it.</p>
+<p>For later launches, double-click <b>Start application.cmd</b>. The window shows the database location, email mode, schedules and login link. These are the settings at startup. Check the app for current settings and delivery results.</p>
 
 <h2>3. Try it with a friend</h2>
 <ol>
-  <li>Connect both devices to the same trusted network. Find the link printed beside your active Wi-Fi or Ethernet connection in the server window.</li>
-  <li>Open a link such as <code>http://192.168.1.25:3100</code> on both devices. Replace the example IP with the host’s address. Only the host can use <a href="http://127.0.0.1:3100">http://127.0.0.1:3100</a> to reach this copy.</li>
-  <li>Ask your friend to select <b>Create an Intern account</b>. As Supervisor, open <b>Interns</b>, select <b>Activate</b>, check the start date and confirm. The Intern can now sign in.</li>
+  <li>Connect both devices to the same trusted network. The server opens a local page on the host PC. Sign in and go to <b>Supervisor home</b>.</li>
+  <li>Choose the shared Wi-Fi or Ethernet connection if several appear. Click <b>Copy link</b> and send the sign-in link to your friend. The address in the host browser, <code>127.0.0.1</code>, works only on that PC. If the network changes, reload Home and copy the new link.</li>
+  <li>Ask your friend to select <b>Create an Intern account</b>. Registration shows a waiting message. As Supervisor, click the red count beside <b>Interns</b>, select <b>Activate</b>, check the start date and confirm. The Intern can now sign in. With email enabled, activation sends a message to the registered address. Check the address before confirming. If email is off or fails, tell the Intern directly.</li>
   <li>Create a project under <b>Projects</b>. Return to <b>Interns</b>, select the project for your friend and choose <b>Add project</b>. Try checking in and working on a task.</li>
-  <li>For another Supervisor, use <b>Invite Supervisor</b> while visiting the shared address. Send the generated link privately so they can choose their own password.</li>
-</ol>
-
-<section>
-<h2>Stopping and starting again</h2>
-<p>Press <b>Ctrl + C</b> in the server window to stop it. Confirm if prompted. Closing the browser alone leaves the server running. After a restart, double-click <b>Start application.cmd</b> in the same folder. This demo has no automatic startup. Keep the PC awake while others use it.</p>
-<p>The default database is <code>Backend\data\database.sqlite</code>. Keep your installation folder and back up any records you need. A fresh extraction uses a separate database. Never share the configured folder, which contains private settings and accounts.</p>
-
-<h2>Optional email demonstration</h2>
-<p>Mailpit catches messages on the host PC. No email reaches a real recipient. The Windows demo ZIP includes Mailpit.</p>
-<ol>
-  <li>If you downloaded the source directly from GitHub, get the Windows AMD64 ZIP from the <a href="https://github.com/axllent/mailpit/releases">Mailpit releases</a> for an Intel or AMD PC. Extract <b>mailpit.exe</b> into a folder named <b>Mailpit</b> beside <b>Setup.cmd</b>.</li>
-  <li>Double-click <b>Start Mailpit.cmd</b> and keep this second window open. Repeat this step each time you want to demonstrate email after restarting the PC.</li>
-  <li>With Mailpit selected in setup, sign in as Supervisor. Open <b>Attendance reports</b> and choose <b>Send test email</b>. Check the <a href="http://127.0.0.1:8025">local inbox at http://127.0.0.1:8025</a>.</li>
-  <li>For automatic reports, enable the schedule on that page, choose the days and cut-off, and save. Keep both programs running. The scheduled report needs an active Intern who missed the cut-off. Use the test button for an immediate delivery check.</li>
+  <li>For another Supervisor, use <b>Invite Supervisor</b> and check the selected address. The app emails a private link when possible. With Mailpit, open the local test inbox. If delivery fails or email is off, copy the link and share it privately. It works once for 24 hours. Creating a replacement invalidates the previous link.</li>
 </ol>
 
 <h2>If something goes wrong</h2>
 <p><b>Setup stopped.</b> Read the last message. Check that Node 24 and npm are installed and that the PC is online. Close the window and run setup again.</p>
 <p><b>Only the host can connect.</b> Check the address and network. Some school networks block communication between devices. Ask IT whether the app is allowed through the firewall on that network. You can also demonstrate both roles on the host using a private browser window for the Intern.</p>
-<p><b>Need different settings?</b> Stop the server. Open <code>Backend\.env</code> in Notepad. Set <code>HOST=127.0.0.1</code> for local access or <code>HOST=0.0.0.0</code> for network access. Set <code>MAIL_MODE=mailpit</code> or <code>MAIL_MODE=off</code>. If port 3100 is busy, set <code>PORT=3101</code> and use that port in the app links. Save and restart the application.</p>
+<p><b>Need different settings?</b> Stop the server with Ctrl+C. Run <b>Configure network.cmd</b> to switch between local and shared access. Restart with <b>Start application.cmd</b>. If port 3100 is busy, open <code>Backend\.env</code> in Notepad and set <code>PORT=3101</code> and use that port in the app links. Save and restart the application.</p>
+
+<section>
+<h2>Stopping and starting again</h2>
+<p>Press <b>Ctrl + C</b> in the server window to stop it. Confirm if prompted. Closing the browser alone leaves the server running. After a restart, double-click <b>Start application.cmd</b> in the same folder. This demo has no automatic startup. Keep the PC awake while others use it.</p>
+<p>The default database is <code>Backend\data\database.sqlite</code>. Keep your installation folder and back up any records you need. A fresh extraction uses a separate database. The configured folder contains accounts and private settings. Share only the original clean ZIP.</p>
+
+<h2>Change the email settings</h2>
+<p>On an existing installation, turn off scheduled reports under <b>Attendance reports</b> and save first. Otherwise a report with Intern names could go to every enabled Supervisor as soon as the server restarts.</p>
+<p>Stop the server, double-click <b>Configure email.cmd</b> and choose the new option. Gmail and custom SMTP check the login before saving. This check sends no message. Review the confirmation and restart with <b>Start application.cmd</b>.</p>
+
+<h2 id="gmail">Test Gmail privately</h2>
+<ol>
+  <li>Use a Gmail account with 2-Step Verification enabled. In <a href="https://myaccount.google.com/apppasswords">Google App Passwords</a>, create a password for Time Registration. Some accounts restrict this option.</li>
+  <li>Extract a fresh copy. Run <b>Setup.cmd</b>, choose <b>N</b> for network access and <b>3</b> for Gmail. Leave scheduled reports off.</li>
+  <li>Enter the sender address and the generated App Password in setup. Keep your normal Google password unchanged. The server stores the App Password in <code>Backend\.env</code>. Keep this file private and out of Git.</li>
+  <li>Create the first Supervisor using an inbox you control and a separate password for signing in to this application.</li>
+  <li>Sign in, open <b>Attendance reports</b>, expand <b>Recipients, delivery and test email</b> and select <b>Send test email</b>. Check that Supervisor’s inbox and spam folder. The recipient sees the sender address.</li>
+  <li>After testing, switch email off or change senders and revoke your temporary App Password in Google. Before enabling any schedule, check the Supervisor recipient list.</li>
+</ol>
+
+<h2>Test locally with Mailpit</h2>
+<p>Choose option <b>2</b>. Double-click <b>Start Mailpit.cmd</b> and leave it running. Send a test from <b>Attendance reports → Recipients, delivery and test email</b> and open the <a href="http://127.0.0.1:8025">local inbox</a>. Messages stay on the host PC.</p>
+<p>The Windows ZIP includes Mailpit. Leave it closed when using Gmail. For a GitHub source download, extract <b>mailpit.exe</b> from the <a href="https://github.com/axllent/mailpit/releases">Windows AMD64 release</a> into a <b>Mailpit</b> folder beside <b>Setup.cmd</b>.</p>
+</section>
+<section>
+<h2>Try invitations and password recovery</h2>
+<p>In Mailpit mode, use sample accounts only. Anyone who can read the test inbox can open the links. Leave the inbox on the host PC.</p>
+<ol>
+  <li>Sign in and open <b>Invite Supervisor</b>. Invite a sample address. Open the message in Mailpit and use the link in a private browser window. If email is unavailable, share the invitation link privately with the intended recipient.</li>
+  <li>On the login page, select <b>Forgot password?</b> and enter an enabled account’s email. Open the newest message and choose a password. Sign in again. The link works once for 30 minutes. Changing a password signs that account out on every device.</li>
+  <li>If nothing arrives, check the mail settings and wait one minute before retrying. For privacy, the page does not confirm whether an account exists. Email must work for recovery.</li>
+</ol>
+<p>With network sharing off, Gmail can still send invitations and password resets. Open the emailed link on the PC running the app. To use another device, run <b>Configure network.cmd</b>, enable sharing, restart and request a fresh link.</p>
+<p>If an invitation does not arrive, expand the help on the confirmation screen to copy the private link. When delivery fails, the link appears automatically. Password resets always require inbox access.</p>
+<p>For real users, configure HTTPS and set <code>APP_BASE_URL</code> in <code>Backend\.env</code> to the trusted address everyone can open, without <code>/login</code>. Restart the app. This optional setting overrides automatic address selection.</p>
+<h2>Keep your records when updating</h2>
+<ol>
+  <li>Disable scheduled reports while testing. In <b>Database backups</b>, create a backup and keep a protected copy outside the installation folder. Sign out and stop the server and Mailpit.</li>
+  <li>Extract the new ZIP into a separate folder. With both servers stopped, copy the old <code>Backend\data</code> folder and <code>Backend\.env</code> into the new <code>Backend</code> folder. Keep these private. If you set a custom database path, check it before starting.</li>
+  <li>Run <b>Setup.cmd</b>. It keeps the existing settings and accounts. Sign in, check the records and test delivery before enabling scheduled reports again.</li>
+</ol>
+<h2>Start from scratch</h2>
+<p>Sign out and stop both programs. Extract a clean ZIP into an empty folder and run <b>Setup.cmd</b> without copying anything. Choose a new Supervisor. You can keep Node.js installed.</p>
+<p>Only delete the previous extracted folder after checking which records you need. With default settings this removes the local database, its backups, the saved email credentials and any captured test messages. Check other installations, external backups and custom database paths separately. Revoke unused App Passwords in Google. Deleting a folder cannot recall delivered mail.</p>
+<h2>Where the files live</h2>
+<ul>
+  <li><code>Backend\.env</code> holds server settings, the signing secret and any SMTP credentials in plain text. Restrict access to the installation folder.</li>
+  <li><code>Backend\data\database.sqlite</code> holds accounts, password hashes, projects, time records, report settings and delivery history.</li>
+  <li><code>Backend\data\database.sqlite.backups</code> holds local snapshots. Copy completed snapshots to approved separate storage.</li>
+  <li><code>Mailpit\inbox.db</code> holds local test messages if Mailpit was used.</li>
+  <li>The browser keeps the signed-in session. Sign out or clear site data for each address used on the device.</li>
+</ul>
 </section>
 </html>

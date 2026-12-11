@@ -25,12 +25,12 @@
 
 .date-input .date-input-button {
     flex: none;
-    width: 36px;
+    width: 44px;
     padding: 0;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--control-border);
     border-radius: 6px;
     background: white;
-    color: #334155;
+    color: var(--ink);
     font: inherit;
     cursor: pointer;
 }
@@ -41,5 +41,5 @@
 }
 
 .date-input-error {
-    color: #b91c1c;
+    color: var(--danger);
 }

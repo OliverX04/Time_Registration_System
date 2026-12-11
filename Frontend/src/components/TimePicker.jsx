@@ -8,12 +8,12 @@ function timeOptions(count) {
     return Array.from({ length: count }, (_, index) => String(index).padStart(2, "0"))
 }
 
-export default function TimePicker({ label, name, value, onChange, required, disabled, ...accessibility }) {
+export default function TimePicker({ label, name, value, onChange, required, disabled, autoFocus, ...accessibility }) {
     const [hour = "", minute = ""] = value.split(":")
 
     return (
         <div className="time-picker" role="group" aria-label={label}>
-            <select aria-label={`${label} hours`} value={hour} required={required} disabled={disabled}
+            <select autoFocus={autoFocus} aria-label={`${label} hours`} value={hour} required={required} disabled={disabled}
                 onChange={(event) => onChange(joinTime(event.target.value, minute))} {...accessibility}>
                 <option value="">HH</option>
                 {hours.map((option) => <option key={option} value={option}>{option}</option>)}
@@ -33,7 +33,7 @@ function joinTime(hour, minute) {
     return hour || minute ? `${hour}:${minute}` : ""
 }
 
-export function DateTimePicker({ id, label, value, onChange, required, disabled, autoFocus, ...accessibility }) {
+export function DateTimePicker({ id, label, value, onChange, onValidityChange, required, disabled, autoFocus, ...accessibility }) {
     const [date = "", time = ""] = value.split("T")
     const needsCompleteValue = required || Boolean(date || time)
 
@@ -43,7 +43,7 @@ export function DateTimePicker({ id, label, value, onChange, required, disabled,
 
     return (
         <div className="date-time-picker">
-            <DateInput id={id} value={date} required={needsCompleteValue}
+            <DateInput id={id} value={date} showErrorOnBlur onValidityChange={onValidityChange} required={needsCompleteValue}
                 disabled={disabled} autoFocus={autoFocus} {...accessibility}
                 onChange={(value) => update(value, time)} />
             <TimePicker label={`${label} time (24h)`} value={time} onChange={(value) => update(date, value)}

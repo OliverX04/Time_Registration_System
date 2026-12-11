@@ -1,3 +1,6 @@
+import { recoveryRouter } from "./recovery.js"
+import { validPassword } from "../validation/accounts.js"
+import { replacePassword } from "../security/accountPassword.js"
 import express from "express"
 import db from "../database/db.js"
 import { trackDatabaseWork } from "../database/pendingWork.js"
@@ -5,13 +8,14 @@ import { comparePassword, hashPassword } from "../security/password.js"
 import { requireAuth } from "../security/requireAuth.js"
 
 export const accountRouter = express.Router()
+accountRouter.use(recoveryRouter)
 
 accountRouter.post("/password", requireAuth, trackDatabaseWork(async (req, res) => {
     const { currentPassword, newPassword } = req.body ?? {}
     if (typeof currentPassword !== "string" || !currentPassword) {
         return res.status(400).send({ error: "Enter your current password." })
     }
-    if (typeof newPassword !== "string" || !newPassword.trim() || Buffer.byteLength(newPassword, "utf8") > 72) {
+    if (!validPassword(newPassword)) {
         return res.status(400).send({ error: "Enter a new password with at least one non-space character and at most 72 UTF-8 bytes." })
     }
 
@@ -29,11 +33,7 @@ accountRouter.post("/password", requireAuth, trackDatabaseWork(async (req, res) 
     }
 
     const newHash = await hashPassword(newPassword)
-    const { changes } = db.prepare(`
-        UPDATE user_account SET password_hash = ?
-        WHERE id = ? AND is_enabled = 1 AND password_hash = ?
-    `).run(newHash, req.user.id, account.password_hash)
-    if (!changes) {
+    if (!replacePassword(req.user.id, account.password_hash, newHash)) {
         return res.status(409).send({ error: "Your account changed. Try again." })
     }
 

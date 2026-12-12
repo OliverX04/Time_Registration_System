@@ -24,5 +24,5 @@ function checkBackupSchedule() {
     } catch (error) {
         console.error("Scheduled database backup failed:", error)
     }
-    sendDueBackupEmail().catch(() => console.error("Could not check the weekly backup email schedule."))
+    sendDueBackupEmail().catch(() => console.error("Could not check the backup email schedule."))
 }

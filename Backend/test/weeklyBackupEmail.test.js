@@ -11,6 +11,7 @@ test("weekly SQLite attachments go privately to the selected addresses and can b
     process.env.JWT_SECRET = "weekly-backup-email-test"
     process.env.MAIL_MODE = "mailpit"
     const database = await import("../src/database/db.js")
+    const { writeBackupMetadata } = await import("../src/database/backups.js")
     const { app } = await import("../src/app.js")
     const { createToken } = await import("../src/security/jwt.js")
     const { sendDueBackupEmail, weeklyBackupEmailPage } = await import("../src/services/weeklyBackupEmail.js")
@@ -37,7 +38,11 @@ test("weekly SQLite attachments go privately to the selected addresses and can b
         body: JSON.stringify(settings)
     })
     const settings = { enabled: true, supervisorIds: ["a", "b", "c"], extraEmail: "Archive@example.test" }
+    writeBackupMetadata("weekly-email.json", { enabled: false, supervisors: [], extraEmail: "" })
     assert.equal(weeklyBackupEmailPage().settings.enabled, false)
+    assert.deepEqual(weeklyBackupEmailPage().settings.schedule, {
+        frequency: "weekly", time: "15:00", weekday: 5, timeZone: "Europe/Copenhagen"
+    })
     assert.equal((await save("intern", settings)).status, 403)
     assert.equal((await save("a", { ...settings, supervisorIds: ["intern"] })).status, 400)
     assert.equal((await save("a", { ...settings, extraEmail: "a@example.test,b@example.test" })).status, 400)
@@ -117,4 +122,35 @@ test("weekly SQLite attachments go privately to the selected addresses and can b
     assert.equal((await save("a", { enabled: false, supervisorIds: [], extraEmail: "" })).status, 200)
     await sendDueBackupEmail(new Date("2026-04-24T13:00:00Z"))
     assert.equal(messages.length, 4)
+
+    const readBackups = async () => {
+        const response = await fetch(url, { headers: { Authorization: "Bearer " + token("a") } })
+        assert.equal(response.status, 200)
+        return response.json()
+    }
+    const localSchedule = (await readBackups()).schedule
+    const daily = { frequency: "daily", time: "10:30", weekday: 5 }
+    const dailySettings = { enabled: true, supervisorIds: ["a"], extraEmail: "", schedule: daily }
+    t.mock.timers.setTime(Date.parse("2026-05-04T09:00:00Z"))
+    assert.equal((await save("a", { ...dailySettings, schedule: { ...daily, time: "24:10" } })).status, 400)
+    assert.equal((await save("a", dailySettings)).status, 200)
+    const savedBackups = await readBackups()
+    assert.deepEqual(savedBackups.schedule, localSchedule)
+    assert.deepEqual(savedBackups.weeklyEmail.settings.schedule, { ...daily, timeZone: "Europe/Copenhagen" })
+    await sendDueBackupEmail(new Date())
+    await sendDueBackupEmail(new Date("2026-05-05T08:29:59Z"))
+    assert.equal(messages.length, 4)
+    await sendDueBackupEmail(new Date("2026-05-05T08:30:00Z"))
+    await sendDueBackupEmail(new Date("2026-05-05T08:30:01Z"))
+    assert.equal(messages.length, 5)
+    assert.match(messages.at(-1).message.toString("ascii"), /filename=daily-2026-05-05T10_30\.sqlite/)
+
+    t.mock.timers.setTime(Date.parse("2026-05-05T09:00:00Z"))
+    const weekly = { frequency: "weekly", time: "16:45", weekday: 3 }
+    assert.equal((await save("a", { ...dailySettings, schedule: weekly })).status, 200)
+    await sendDueBackupEmail(new Date("2026-05-06T14:44:59Z"))
+    assert.equal(messages.length, 5)
+    await sendDueBackupEmail(new Date("2026-05-06T14:45:00Z"))
+    assert.equal(messages.length, 6)
+    assert.match(messages.at(-1).message.toString("ascii"), /filename=weekly-2026-05-06T16_45\.sqlite/)
 })

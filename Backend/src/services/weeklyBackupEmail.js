@@ -1,12 +1,12 @@
 import path from "node:path"
-import { latestScheduledSlot } from "../database/backupSchedule.js"
+import { latestScheduledSlot, publicSchedule, validateSchedule } from "../database/backupSchedule.js"
 import { readBackupMetadata, scheduledSnapshot, writeBackupMetadata } from "../database/backups.js"
 import { trackDatabaseWork } from "../database/pendingWork.js"
 import { sendEmail, validRecipient } from "./emailService.js"
 import { deliveryDefinitelyFailed, mailSettings } from "./mailTransport.js"
 import { getRecipients } from "./reportDelivery.js"
 
-const schedule = { frequency: "weekly", weekday: 5, time: "15:00" }
+const defaultSchedule = { frequency: "weekly", time: "15:00", weekday: 5 }
 const settingsFile = "weekly-email.json"
 const deliveryFile = "weekly-email-delivery.json"
 const retryInterval = 60 * 60_000
@@ -17,7 +17,11 @@ export function isSendingBackup(filename = activeFilename) {
 }
 
 function readSettings() {
-    return readBackupMetadata(settingsFile) ?? { enabled: false, supervisors: [], extraEmail: "" }
+    const saved = readBackupMetadata(settingsFile)
+    if (!saved) return { enabled: false, supervisors: [], extraEmail: "", schedule: defaultSchedule }
+    const schedule = saved.schedule === undefined ? defaultSchedule : validateSchedule(saved.schedule)
+    if (!schedule) throw new Error("Invalid backup email schedule on disk.")
+    return { ...saved, schedule }
 }
 
 function selectedSupervisors(settings, available) {
@@ -34,7 +38,8 @@ export function weeklyBackupEmailPage() {
     return {
         settings: {
             enabled: settings.enabled, extraEmail: settings.extraEmail,
-            supervisorIds: selectedSupervisors(settings, supervisors).map(row => row.id)
+            supervisorIds: selectedSupervisors(settings, supervisors).map(row => row.id),
+            schedule: publicSchedule(settings.schedule)
         },
         supervisors, configured: Boolean(options), mode,
         lastRun: run && {
@@ -58,10 +63,13 @@ export function saveWeeklyBackupEmail(value, now = new Date()) {
     if (value.enabled && !supervisors.length && !extraEmail) return "Choose at least one backup recipient."
 
     const previous = readSettings()
+    const schedule = value.schedule === undefined ? previous.schedule : validateSchedule(value.schedule)
+    if (!schedule) return "Choose a valid backup email frequency, time and day."
     if (previous.enabled !== value.enabled || previous.extraEmail !== extraEmail ||
-        JSON.stringify(previous.supervisors) !== JSON.stringify(supervisors)) {
+        JSON.stringify(previous.supervisors) !== JSON.stringify(supervisors) ||
+        JSON.stringify(previous.schedule) !== JSON.stringify(schedule)) {
         writeBackupMetadata(settingsFile, {
-            enabled: value.enabled, supervisors, extraEmail, afterSlot: latestScheduledSlot(schedule, now)
+            enabled: value.enabled, supervisors, extraEmail, schedule, afterSlot: latestScheduledSlot(schedule, now)
         })
     }
 }
@@ -69,7 +77,7 @@ export function saveWeeklyBackupEmail(value, now = new Date()) {
 export const sendDueBackupEmail = trackDatabaseWork(async (now = new Date(), send = sendEmail) => {
     if (activeFilename || !mailSettings().options) return
     const settings = readSettings()
-    const slot = latestScheduledSlot(schedule, now)
+    const slot = latestScheduledSlot(settings.schedule, now)
     if (!settings.enabled || slot <= settings.afterSlot) return
 
     const saved = readBackupMetadata(deliveryFile)
@@ -82,7 +90,7 @@ export const sendDueBackupEmail = trackDatabaseWork(async (now = new Date(), sen
         return !attempt || (attempt.status === "failed" && now.getTime() - Date.parse(attempt.at) >= retryInterval)
     })
     if (!due.length) return
-    const file = scheduledSnapshot("weekly", slot)
+    const file = scheduledSnapshot(settings.schedule.frequency, slot)
     if (!file) return
 
     activeFilename = path.basename(file)
@@ -96,13 +104,13 @@ export const sendDueBackupEmail = trackDatabaseWork(async (now = new Date(), sen
             // Record the claim outside the live database before submitting to SMTP.
             writeBackupMetadata(deliveryFile, run)
             try {
-                await send(email, `Weekly Time Registration backup for ${slot.slice(0, 10)}`,
+                await send(email, `Time Registration backup for ${slot.slice(0, 10)}`,
                     "The attached SQLite file contains the full database. To restore it, open Database backups and choose Load database.",
                     [{ filename: activeFilename, path: file, contentType: "application/vnd.sqlite3" }])
                 attempt.status = "sent"
             } catch (error) {
                 attempt.status = deliveryDefinitelyFailed(error) ? "failed" : "pending"
-                console.error(`Weekly backup email for ${slot.slice(0, 10)} was not confirmed (${attempt.status}).`)
+                console.error(`Backup email for ${slot.slice(0, 10)} was not confirmed (${attempt.status}).`)
             }
             writeBackupMetadata(deliveryFile, run)
         }

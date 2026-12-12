@@ -1,8 +1,9 @@
 import { useState } from "react"
 import useUnsavedChanges from "../hooks/useUnsavedChanges.js"
 import { saveWeeklyBackupEmail } from "../services/databaseBackupService.js"
+import BackupScheduleFields from "./BackupScheduleFields.jsx"
 
-export default function WeeklyBackupEmail({ initial, busy }) {
+export default function BackupEmail({ initial, busy }) {
     const [page, setPage] = useState(initial)
     const [draft, setDraft] = useState(initial.settings)
     const [saving, setSaving] = useState(false)
@@ -26,7 +27,7 @@ export default function WeeklyBackupEmail({ initial, busy }) {
             const result = await saveWeeklyBackupEmail(draft)
             setPage(result)
             setDraft(result.settings)
-            setNotice(result.settings.enabled ? "Weekly backup email settings saved." : "Weekly backup email is off.")
+            setNotice(result.settings.enabled ? "Backup email settings saved." : "Settings saved. Backup email is off.")
         } catch (error) {
             setError(error.message)
         } finally {
@@ -36,14 +37,16 @@ export default function WeeklyBackupEmail({ initial, busy }) {
 
     const last = page.lastRun
     return (
-        <form onSubmit={save} className="weekly-backup-email">
-            <h2 id="weekly-backup-title">Weekly backup email</h2>
-            <fieldset aria-labelledby="weekly-backup-title" disabled={busy || saving}>
+        <form onSubmit={save} className="backup-email">
+            <fieldset aria-labelledby="backup-email-title" disabled={busy || saving}>
                 <label className="backup-check">
                     <input type="checkbox" checked={draft.enabled}
                         onChange={event => update("enabled", event.target.checked)} />
-                    Send every Friday at 15:00 (Europe/Copenhagen)
+                    Send backup emails
                 </label>
+                <BackupScheduleFields id="email-backup" label="Backup email" schedule={draft.schedule}
+                    disabled={busy || saving}
+                    onChange={(field, value) => update("schedule", { ...draft.schedule, [field]: value })} />
                 <p>Each selected address receives the full SQLite database, including account and attendance records.</p>
                 <fieldset>
                     <legend>Supervisor recipients</legend>

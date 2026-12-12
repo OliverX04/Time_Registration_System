@@ -8,7 +8,7 @@ For the Windows demo, extract the ZIP, open [START-HERE.html](START-HERE.html) i
 
 ### Email on Windows
 
-On first setup, select Off (default), Mailpit, Gmail or custom SMTP. To change the sender later, disable scheduled reports in **Attendance reports**, stop the server, run `Configure email.cmd` and restart with `Start application.cmd`. An enabled schedule can send to every enabled Supervisor on startup.
+On first setup, select Off (default), Mailpit, Gmail or custom SMTP. To change the sender later, review the schedules in **Attendance reports** and **Database backups → Backup email**. Disable them for private testing, stop the server, run `Configure email.cmd` and restart with `Start application.cmd`. The backend checks both schedules on startup.
 
 For Gmail, enable 2-Step Verification and generate a separate [App Password](https://myaccount.google.com/apppasswords). Keep your normal Google password unchanged. Setup verifies SMTP login without sending mail. To check delivery, open **Attendance reports → Recipients, delivery and test email**, use **Send test email** and check the signed-in Supervisor’s inbox. For a personal test, use a fresh local installation with only your own test account. Revoke the temporary App Password afterwards.
 

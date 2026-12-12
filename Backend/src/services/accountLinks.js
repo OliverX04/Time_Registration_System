@@ -41,3 +41,21 @@ export function selectOrigin(origins, requested) {
     if (requested) return origins.find(item => item.url === requested)?.url ?? null
     return origins.length === 1 ? origins[0].url : null
 }
+
+const loopbackHosts = {
+    "127.0.0.1": "127.0.0.1",
+    "::ffff:127.0.0.1": "127.0.0.1",
+    "::1": "[::1]"
+}
+
+export async function recoveryOrigin(socket, requested) {
+    // The launcher opens loopback even when the server also listens on the LAN.
+    // Only use it for a request made over loopback on this server's actual port.
+    if (!process.env.APP_BASE_URL && loopbackHosts[socket.localAddress] && loopbackHosts[socket.remoteAddress]) {
+        const url = new URL(`http://${loopbackHosts[socket.localAddress]}:${socket.localPort}`).origin
+        if (requested === url) return url
+    }
+
+    const origins = await accountOrigins(socket.server)
+    return selectOrigin(origins, requested) ?? selectOrigin(origins)
+}
